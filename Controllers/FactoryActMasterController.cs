@@ -174,6 +174,11 @@ namespace calibpro.Controllers
             {
                 return NotFound();
             }
+            if (IsUsedInTransaction(sl))
+            {
+                TempData["msg"] = "FactoryActInUseDelete";
+                return RedirectToAction(nameof(Index));
+            }
             return View(Factoryact);
         }
 
@@ -189,7 +194,11 @@ namespace calibpro.Controllers
                 {
                     return NotFound();
                 }
-
+                if (IsUsedInTransaction(sl))
+                {
+                    TempData["msg"] = "FactoryActInUseDelete";
+                    return RedirectToAction(nameof(Index));
+                }
                 Factoryact.del_status = true;
                 _db.Update<Class_factory_act_master>(Factoryact);
                 TempData["msg"] = "Data Deleted";

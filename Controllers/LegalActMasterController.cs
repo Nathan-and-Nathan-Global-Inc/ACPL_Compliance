@@ -126,13 +126,11 @@ namespace calibpro.Controllers
                 return View(model);
             }
 
-            //if (IsUsedInTransaction(sl))
-            //{
-            //    ModelState.AddModelError(string.Empty,
-            //        "You cannot modify this Act as data is present in transactions.");
-            //    LoadGroups();
-            //    return View(model);
-            //}
+            if (IsUsedInTransaction(sl))
+            {
+                TempData["msg"] = "LegalActInUseEdit";
+                return RedirectToAction(nameof(Index));
+            }
 
             if (IsDuplicate(model.act_law_rules_name, model.activity_description, sl))
                 ModelState.AddModelError(nameof(model.act_law_rules_name),
@@ -179,6 +177,11 @@ namespace calibpro.Controllers
             {
                 return NotFound();
             }
+            if (IsUsedInTransaction(sl))
+            {
+                TempData["msg"] = "LegalActInUseDelete";
+                return RedirectToAction(nameof(Index));
+            }
             return View(legalact);
         }
 
@@ -194,7 +197,11 @@ namespace calibpro.Controllers
                 {
                     return NotFound();
                 }
-
+                if (IsUsedInTransaction(sl))
+                {
+                    TempData["msg"] = "LegalActInUseDelete";
+                    return RedirectToAction(nameof(Index));
+                }
                 legalact.del_status = true;
                 _db.Update<Class_legal_act_master>(legalact);
                 TempData["msg"] = "Data Deleted";
@@ -227,17 +234,17 @@ namespace calibpro.Controllers
                 && string.Equals(t.activity_description?.Trim(), d, StringComparison.OrdinalIgnoreCase));
         }
 
-       // private bool IsUsedInTransaction(int legalActSlno)
-       // {
-       //     return _db.SelectAll<Class_legal_act_transaction>()
-       //         .Any(t => t.legal_act_slno == legalActSlno && t.del_status == false);
-       // }
+        private bool IsUsedInTransaction(int legalActSlno)
+        {
+            return _db.SelectAll<Class_legal_act_child>()
+                .Any(t => t.legal_act_slno == legalActSlno);
+        }
 
-       // //Called by the Edit page before submitting
-       //[HttpGet]
-       // public JsonResult CheckInUse(int sl)
-       // {
-       //     return Json(new { inUse = IsUsedInTransaction(sl) });
-       // }
+        //Called by the Edit page before submitting
+        [HttpGet]
+        public JsonResult CheckInUse(int sl)
+        {
+            return Json(new { inUse = IsUsedInTransaction(sl) });
+        }
     }
 }

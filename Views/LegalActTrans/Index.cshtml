@@ -1,0 +1,392 @@
+@model IEnumerable<Class_legal_act_hdr>
+
+@using Newtonsoft.Json
+
+@{
+    ViewData["Title"] = "Legal Act Requirements";
+}
+
+<div class="container mt-3">
+
+    <h3 class="page-title">
+        Legal Act Requirements
+
+        <a href="javascript:void(0);"
+           class="btn btn-custom btn-add-new"
+           onclick="checkExistingFinancialYear()">
+            Add New
+        </a>
+    </h3>
+
+    <div id="legal-act-table"></div>
+
+</div>
+
+<script>
+
+    chkresponse();
+
+    function chkresponse() {
+
+        var msg = '@TempData["msg"]';
+
+        if (msg === 'Data Submitted') {
+            showSubmitAlert();
+        }
+        else if (msg === 'Data Saved') {
+            showSaveAlert();
+        }
+        else if (msg === 'Data Deleted') {
+            showDeleteAlert();
+        }
+        else if (msg) {
+            Swal.fire({
+                icon: 'info',
+                text: msg,
+                confirmButtonText: 'OK'
+            });
+        }
+    }
+
+    (function () {
+
+        var tableData = @Html.Raw(
+                                                                                                                                                                                                JsonConvert.SerializeObject(Model)
+                                                                                                                                );
+
+        var monthNames = [
+            'January', 'February', 'March', 'April', 'May', 'June',
+            'July', 'August', 'September', 'October', 'November', 'December'
+        ];
+
+        // "2026-05" -> "May 2026"
+        function monthLabel(ym) {
+            var p = String(ym || '').split('-');
+            var m = parseInt(p[1], 10);
+
+            if (p.length !== 2 || !m || m < 1 || m > 12) {
+                return '';
+            }
+
+            return monthNames[m - 1] + ' ' + p[0];
+        }
+
+        // "2026-05" -> "2026-06"; null after March (end of the financial year)
+        function nextMonth(ym) {
+            var p = String(ym || '').split('-');
+            var y = parseInt(p[0], 10);
+            var m = parseInt(p[1], 10);
+
+            if (!y || !m) return null;
+            if (m === 3) return null;
+            if (m === 12) return (y + 1) + '-01';
+
+            return y + '-' + String(m + 1).padStart(2, '0');
+        }
+
+        // Month the header currently stands on (older records without a month start at April)
+        function currentMonthOf(row) {
+            if (row.month) return row.month;
+
+            var startYear = parseInt(String(row.fin_year || '').split('-')[0], 10);
+            return startYear ? startYear + '-04' : '';
+        }
+
+        // Latest month entered for each financial year (only that row gets the next-month link)
+        var latestByFy = {};
+        tableData.forEach(function (r) {
+            var m = currentMonthOf(r);
+            if (!latestByFy[r.fin_year] || m > latestByFy[r.fin_year]) {
+                latestByFy[r.fin_year] = m;
+            }
+        });
+
+        var table = new Tabulator("#legal-act-table", {
+
+            data: tableData,
+            reactiveData: false,
+            layout: "fitColumns",
+            placeholder: "No legal act records found",
+
+            pagination: true,
+            paginationSize: 10,
+            paginationSizeSelector: [10, 25, 50, 100],
+
+            columns: [
+
+                // DOWNLOAD REPORT (every row)
+                {
+                    title: "",
+                    field: "legal_act_hdr_slno",
+                    width: 60,
+                    hozAlign: "center",
+                    headerSort: false,
+
+                    formatter: function (cell) {
+
+                        var id = cell.getValue();
+
+                        var downloadUrl =
+                            '@Url.Action("DownloadReport", "LegalActTrans")'
+                            + '?sl=' + id;
+
+                        return '<a href="' + downloadUrl +
+                            '" class="btn btn-link p-0" title="Download Report">' +
+                            '<i class="bi bi-download" ' +
+                            'style="font-size:1.1rem"></i>' +
+                            '</a>';
+                    }
+                },
+
+                // EDIT (only while the current month is still a draft;
+                // once it is submitted use the "Next Month Entry" column)
+                {
+                    title: "",
+                    field: "legal_act_hdr_slno",
+                    width: 60,
+                    hozAlign: "center",
+                    headerSort: false,
+
+                    formatter: function (cell) {
+
+                        var id = cell.getValue();
+
+                            var rowData = cell.getRow().getData();
+                            var editMonth = currentMonthOf(rowData);
+
+                            var editUrl =
+                                '@Url.Action("Edit", "LegalActTrans")'
+                                + '?sl=' + id
+                                + '&month=' + encodeURIComponent(editMonth);
+
+                        return '<a href="' + editUrl +
+                            '" class="btn btn-link p-0" title="Edit">' +
+                            '<i class="bi bi-pencil-square edit-icon" ' +
+                            'style="font-size:1.1rem"></i>' +
+                            '</a>';
+                    }
+                },
+
+                // ID (HIDDEN)
+                {
+                    title: "Id",
+                    field: "legal_act_hdr_slno",
+                    visible: false
+                },
+
+                // FINANCIAL YEAR
+                {
+                    title: "Financial Year",
+                    field: "fin_year",
+                    headerFilter: true,
+                    minWidth: 150
+                },
+
+                // CURRENT MONTH
+                {
+                    title: "Month",
+                    field: "month",
+                    headerFilter: true,
+                    minWidth: 150,
+
+                    formatter: function (cell) {
+                        return monthLabel(currentMonthOf(cell.getRow().getData()));
+                    }
+                },
+
+                // ENTRY BY
+                {
+                    title: "Entry By",
+                    field: "entry_by",
+                    headerFilter: true,
+                    minWidth: 160
+                },
+
+                // ENTRY DATE
+                {
+                    title: "Entry Date",
+                    field: "entry_dt",
+                    headerFilter: true,
+                    minWidth: 130,
+
+                    formatter: function (cell) {
+
+                        var value = cell.getValue();
+
+                        if (!value) {
+                            return "";
+                        }
+
+                        var parts = value.toString().split('-');
+
+                        if (parts.length === 3) {
+
+                            if (parts[0].length === 4) {
+
+                                return parts[2] + '-' +
+                                    parts[1] + '-' +
+                                    parts[0];
+                            }
+
+                            return value;
+                        }
+
+                        return value;
+                    }
+                },
+
+                // SUBMISSION STATUS (of the current month)
+                {
+                    title: "Status",
+                    field: "submit_status",
+                    hozAlign: "center",
+                    headerFilter: true,
+                    width: 130,
+
+                    formatter: function (cell) {
+
+                        var value = cell.getValue();
+
+                        if (value === "Y") {
+
+                            return '<span class="badge bg-success">' +
+                                'Submitted</span>';
+                        }
+                        else {
+
+                            return '<span class="badge bg-warning text-dark">' +
+                                'Draft</span>';
+                        }
+                    }
+                },
+
+                // NEXT MONTH ENTRY
+                // The link appears only after the current month is submitted.
+                {
+                    title: "Next Month Entry",
+                    field: "legal_act_hdr_slno",
+                    hozAlign: "center",
+                    headerSort: false,
+                    minWidth: 190,
+
+                    formatter: function (cell) {
+
+                        var rowData = cell.getRow().getData();
+                        var current = currentMonthOf(rowData);
+
+                        // Earlier months: nothing to enter
+                        if (current !== latestByFy[rowData.fin_year]) {
+                            return '<span class="text-muted">-</span>';
+                        }
+
+                        // Current month not submitted yet
+                        if (rowData.submit_status !== "Y") {
+                            return '<span class="text-muted">Submit ' +
+                                monthLabel(current) + ' first</span>';
+                        }
+
+                        var next = nextMonth(current);
+
+                        // March submitted: financial year is complete
+                        if (!next) {
+                            return '<span class="badge bg-success">FY Completed</span>';
+                        }
+
+                        var nextUrl =
+                                '@Url.Action("Edit", "LegalActTrans")'
+                                + '?sl=' + cell.getValue()
+                                + '&month=' + encodeURIComponent(next);
+
+                        return '<a href="' + nextUrl +
+                            '" class="btn btn-sm btn-primary next-month-link" ' +
+                            'style="color:#fff;background-color:#0d6efd;border-color:#0d6efd;opacity:1;visibility:visible;" ' +
+                            'title="Enter ' +
+                            monthLabel(next) + '">' +
+                            '<i class="bi bi-arrow-right-circle"></i> ' +
+                            'Enter ' + monthLabel(next) +
+                            '</a>';
+                    }
+                },
+
+                // DELETE
+                {
+                    title: "",
+                    field: "legal_act_hdr_slno",
+                    width: 60,
+                    hozAlign: "center",
+                    headerSort: false,
+
+                    formatter: function (cell) {
+
+                        var rowData = cell.getRow().getData();
+
+                        // Hide Delete button for submitted records
+                        if (rowData.submit_status === "Y") {
+                            return "";
+                        }
+
+                        var id = cell.getValue();
+
+                        var deleteUrl =
+                            '@Url.Action("Delete", "LegalActTrans")'
+                            + '?sl=' + id;
+
+                        return '<a href="' + deleteUrl +
+                            '" class="btn btn-link text-danger p-0" ' +
+                            'title="Delete">' +
+                            '<i class="bi bi-trash-fill delete-icon" ' +
+                            'style="font-size:1.1rem"></i>' +
+                            '</a>';
+                    }
+                }
+
+            ]
+        });
+
+    })();
+
+    // Add New:
+    //   no record for this financial year   -> Create page (April)
+    //   previous month submitted            -> Edit page opens with the next month
+    //   current month saved as draft        -> message, then Edit page of that draft
+    //   all 12 months submitted             -> message only
+    function checkExistingFinancialYear() {
+
+        $.ajax({
+            url: '@Url.Action("AddNew", "LegalActTrans")',
+            type: 'GET',
+
+            success: function (response) {
+
+                if (response.exists) {
+
+                    Swal.fire({
+                        icon: 'info',
+                        title: 'Legal Act Entry',
+                        text: response.message,
+                        confirmButtonText: 'OK'
+                    }).then(function (result) {
+
+                        if (result.isConfirmed && response.redirectUrl) {
+                            window.location.href = response.redirectUrl;
+                        }
+                    });
+                }
+                else {
+
+                    window.location.href = response.redirectUrl;
+                }
+            },
+
+            error: function () {
+
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Unable to check the financial year.'
+                });
+            }
+        });
+    }
+
+</script>

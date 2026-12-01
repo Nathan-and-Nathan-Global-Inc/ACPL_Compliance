@@ -33,6 +33,14 @@
         else if (msg == 'Data Deleted') {
             showDeleteAlert();
         }
+        else if (msg == 'FactoryActInUseDelete') {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Cannot Delete',
+            text: 'You cannot delete this Act as data is present in transactions.',
+            confirmButtonText: 'OK'
+        });
+    }
     }
 
     (function () {

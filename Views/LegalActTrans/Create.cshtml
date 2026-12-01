@@ -1,0 +1,872 @@
+﻿@model Class_legal_act_hdr
+
+@{
+    ViewData["Title"] = "Create Legal Act";
+}
+
+<div class="container mt-3">
+    <h2>Create Legal Act Requirements</h2>
+    <hr />
+    <form asp-action="Create" method="post" id="legal-act-form">
+        <div class="row">
+            <div class="col-md-2">
+                <div class="mb-3">
+                    <label class="form-label mandatory" for="fin_year">Financial Year</label>
+                    <select id="fin_year" name="fin_year" class="form-select" required>
+                        @{
+                            var currentDate = DateTime.Today;
+                            var currentFYStart = currentDate.Month >= 4
+                            ? currentDate.Year
+                            : currentDate.Year - 1;
+
+                            var currentFY = $"{currentFYStart}-{currentFYStart + 1}";
+                            var previousFY = $"{currentFYStart - 1}-{currentFYStart}";
+
+                            var selectedFY = string.IsNullOrWhiteSpace(Model.fin_year)
+                            ? currentFY
+                            : Model.fin_year;
+                        }
+
+                        <option value="@currentFY" selected="@(selectedFY == currentFY)">@currentFY</option>
+                        <option value="@previousFY" selected="@(selectedFY == previousFY)">@previousFY</option>
+                    </select>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="mb-3">
+                    <label class="form-label mandatory" for="month">Month</label>
+                    <select id="month" name="month" class="form-select myselect">
+                        <option value="">Select Month</option>
+                    </select>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="mb-3">
+                    <label asp-for="entry_by" class="form-label mandatory"></label>
+                    <input asp-for="entry_by" class="form-control" id="entry_by" value="@ViewBag.entry_by" readonly />
+                    <span asp-validation-for="entry_by" class="text-danger"></span>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="mb-3">
+                    <label asp-for="entry_dt" class="form-label mandatory"></label>
+                    <input asp-for="entry_dt" class="form-control" id="entry_dt" type="date" readonly />
+                    <span asp-validation-for="entry_dt" class="text-danger"></span>
+                </div>
+            </div>
+            <div class="mb-3">
+                <div id="hot"></div>
+            </div>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-save" id="btnSave">Save</button>
+            <button type="button" class="btn btn-submit" id="btnSubmit">Submit</button>
+            <a asp-action="Index" class="btn btn-list">List</a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+
+        $(document).ready(function () {
+
+            var hot = null;
+            var employees = [];
+            var employeeLookup = {};
+
+            var allowedFileExtensions = @Html.Raw(ViewBag.AllowedFileExtensionsJson ?? "[]");
+            var maxFileSizeBytes = @(ViewBag.MaxFileSizeBytes ?? 4194304);
+            var maxFileSizeMb = @(ViewBag.MaxFileSizeMb ?? 4);
+
+            // Month columns: Apr = 17 ... Mar = 28
+            var FIRST_MONTH_COL = 17;
+            var LAST_MONTH_COL = 28;
+            var monthColumns = [
+                { col: 17, field: "Apr" }, { col: 18, field: "May" }, { col: 19, field: "Jun" },
+                { col: 20, field: "Jul" }, { col: 21, field: "Aug" }, { col: 22, field: "Sep" },
+                { col: 23, field: "Oct" }, { col: 24, field: "Nov" }, { col: 25, field: "Dec" },
+                { col: 26, field: "Jan" }, { col: 27, field: "Feb" }, { col: 28, field: "Mar" }
+            ];
+
+            // ---------------------------------------------------------
+            // Financial year / month dropdowns
+            // ---------------------------------------------------------
+            function setFinancialYear() {
+                var today = new Date();
+                var year = today.getFullYear();
+                var month = today.getMonth() + 1;
+
+                var startYear = month >= 4 ? year : year - 1;
+                var financialYear = startYear + '-' + (startYear + 1);
+
+                if (!$('#fin_year').val()) {
+                    $('#fin_year').val(financialYear);
+                }
+            }
+
+            function populateFinancialYearMonths() {
+
+                var financialYear = $('#fin_year').val();
+
+                if (!financialYear) {
+                    $('#month').html('<option value="">Select Month</option>');
+                    return;
+                }
+
+                var years = financialYear.split('-');
+                if (years.length !== 2) return;
+
+                var startYear = parseInt(years[0], 10);
+                var endYear = parseInt(years[1], 10);
+                if (isNaN(startYear) || isNaN(endYear)) return;
+
+                var monthNames = [
+                    'January', 'February', 'March', 'April', 'May', 'June',
+                    'July', 'August', 'September', 'October', 'November', 'December'
+                ];
+
+                var options = '<option value="">Select Month</option>';
+
+                // April to December of starting year
+                for (var m = 3; m < 12; m++) {
+                    options += '<option value="' + startYear + '-' + String(m + 1).padStart(2, '0') + '">' +
+                        monthNames[m] + ' ' + startYear + '</option>';
+                }
+
+                // January to March of ending year
+                for (var m2 = 0; m2 < 3; m2++) {
+                    options += '<option value="' + endYear + '-' + String(m2 + 1).padStart(2, '0') + '">' +
+                        monthNames[m2] + ' ' + endYear + '</option>';
+                }
+
+                $('#month').html(options);
+
+                // Default to current month if it belongs to the selected FY
+                        // Default to April of the selected financial year
+                var aprilMonth = startYear + '-04';
+
+                $('#month').val(aprilMonth);
+            }
+
+            function getSelectedMonthColumn() {
+                var selectedMonth = $('#month').val(); // YYYY-MM
+
+                if (!selectedMonth || selectedMonth.length < 7) return null;
+
+                var monthNumber = parseInt(selectedMonth.substring(5, 7), 10);
+
+                // Apr=17 ... Dec=25, Jan=26, Feb=27, Mar=28
+                if (monthNumber >= 4 && monthNumber <= 12) return 17 + (monthNumber - 4);
+                if (monthNumber >= 1 && monthNumber <= 3) return 26 + (monthNumber - 1);
+
+                return null;
+            }
+
+            // Only the selected month column accepts an upload.
+            // All month cells stay readOnly for typing; 'monthDisabled' controls the upload input.
+            function applyMonthColumnPermissions(clearOtherFiles) {
+                if (!hot) return;
+
+                var selectedColumn = getSelectedMonthColumn();
+
+                for (var row = 0; row < hot.countRows(); row++) {
+                    for (var col = FIRST_MONTH_COL; col <= LAST_MONTH_COL; col++) {
+
+                        var disabled = (selectedColumn === null || col !== selectedColumn);
+
+                        hot.setCellMeta(row, col, 'readOnly', true);
+                        hot.setCellMeta(row, col, 'monthDisabled', disabled);
+
+                        // Files picked for a different month would be rejected by the server
+                        if (disabled && clearOtherFiles) {
+                            var m = hot.getCellMeta(row, col);
+                            if (m.fileUrl) {
+                                try { URL.revokeObjectURL(m.fileUrl); } catch (e) { }
+                            }
+                            hot.setCellMeta(row, col, 'fileData', []);
+                            hot.setCellMeta(row, col, 'fileUrl', null);
+                        }
+                    }
+                }
+
+                hot.render();
+            }
+
+            $('#month').on('change', function () {
+                applyMonthColumnPermissions(true);
+            });
+
+            $('#fin_year').on('change', function () {
+                populateFinancialYearMonths();
+                $('#month').prop('disabled', true);
+                applyMonthColumnPermissions(true);
+            });
+
+            // ---------------------------------------------------------
+            // File helpers
+            // ---------------------------------------------------------
+            function isAllowedUploadFile(file) {
+
+                var dot = file.name.lastIndexOf('.');
+                var ext = dot >= 0 ? file.name.substring(dot).toLowerCase() : '';
+
+                if (allowedFileExtensions.length &&
+                    allowedFileExtensions.map(function (x) { return String(x).toLowerCase(); }).indexOf(ext) === -1) {
+
+                    Swal.fire("Invalid File", "Allowed file types: " + allowedFileExtensions.join(', '), "warning");
+                    return false;
+                }
+
+                if (file.size > maxFileSizeBytes) {
+                    Swal.fire("File Too Large", "Maximum file size is " + maxFileSizeMb + " MB.", "warning");
+                    return false;
+                }
+
+                if (file.size <= 0) {
+                    Swal.fire("Invalid File", "The selected file is empty.", "warning");
+                    return false;
+                }
+
+                return true;
+            }
+
+            function renderUploadInput(td, row, col, instance) {
+
+                var input = document.createElement('input');
+                input.type = 'file';
+                input.accept = (allowedFileExtensions || []).join(',');
+                input.title = 'Upload file';
+
+                input.onchange = function (event) {
+                    var file = event.target.files[0];
+                    if (!file) return;
+
+                    if (!isAllowedUploadFile(file)) {
+                        input.value = '';
+                        return;
+                    }
+
+                    instance.setCellMeta(row, col, 'fileData', [file]);
+                    instance.setCellMeta(row, col, 'fileUrl', null);
+                    instance.render();
+                };
+
+                td.innerHTML = '';
+                td.appendChild(input);
+            }
+
+            // Custom renderer for the month upload cells
+            function fileUploadRenderer(instance, td, row, col, prop, value, cellProperties) {
+
+                Handsontable.renderers.TextRenderer.apply(this, arguments);
+                td.innerHTML = '';
+
+                var meta = instance.getCellMeta(row, col);
+                var hasFile = meta.fileData && meta.fileData.length > 0;
+
+                if (hasFile) {
+                    var file = meta.fileData[0];
+
+                    if (!meta.fileUrl) {
+                        instance.setCellMeta(row, col, 'fileUrl', URL.createObjectURL(file));
+                        meta = instance.getCellMeta(row, col);
+                    }
+
+                    var link = document.createElement('a');
+                    link.href = meta.fileUrl;
+                    link.target = '_blank';
+                    link.innerText = file.name;
+                    td.appendChild(link);
+
+                    if (!meta.monthDisabled) {
+                        var removeBtn = document.createElement('button');
+                        removeBtn.type = 'button';
+                        removeBtn.innerText = 'Remove';
+                        removeBtn.style.marginLeft = '10px';
+                        removeBtn.onclick = function () {
+                            try { URL.revokeObjectURL(meta.fileUrl); } catch (e) { }
+                            instance.setCellMeta(row, col, 'fileData', []);
+                            instance.setCellMeta(row, col, 'fileUrl', null);
+                            instance.render();
+                        };
+                        td.appendChild(removeBtn);
+                    }
+                    return;
+                }
+
+                // Disabled month: show nothing, no upload input
+                if (meta.monthDisabled) {
+                    return;
+                }
+
+                renderUploadInput(td, row, col, instance);
+            }
+
+            // ---------------------------------------------------------
+            // Load data
+            // ---------------------------------------------------------
+            setFinancialYear();
+            populateFinancialYearMonths();
+            $('#month').prop('disabled', true);
+
+            var currentDate = new Date();
+            $('#entry_dt').val(
+                currentDate.getFullYear() + '-' +
+                String(currentDate.getMonth() + 1).padStart(2, '0') + '-' +
+                String(currentDate.getDate()).padStart(2, '0')
+            );
+
+            GetEmployees();
+
+            function GetEmployees() {
+                $.ajax({
+                    url: '@Url.Action("GetEmployeesList", "LegalActTrans")',
+                    type: 'GET',
+
+                    success: function (data) {
+                        employees = [];
+                        employeeLookup = {};
+
+                        $.each(data, function (index, value) {
+                            var name = (value.empl_name || '').trim();
+                            employees.push(name);
+                            employeeLookup[name] = value.empl_slno;
+                        });
+
+                        GetLegalActMaster();
+                    },
+
+                    error: function (xhr, status, error) {
+                        Swal.fire("Error", "Unable to load employees: " + error, "error");
+                    }
+                });
+            }
+
+            function GetLegalActMaster() {
+                $.ajax({
+                    url: '@Url.Action("GetLegalActMasterList", "LegalActTrans")',
+                    type: 'GET',
+
+                    success: function (data) {
+
+                        var legalActData = [];
+
+                        $.each(data, function (index, value) {
+
+                            legalActData.push([
+                                value.group_desc || '',
+                                value.activity_description || '',
+                                value.act_law_rules_name || '',
+                                value.amendment_version_date_year || '',
+                                value.rule_section_applicable || '',
+                                value.regulatory_body || '',
+
+                                null, // 6  Form Nos
+                                null, // 7  Frequency of Renewal
+                                null, // 8  Frequency of Returns
+                                null, // 9  Frequency of Entry / Submission
+                                null, // 10 Frequency
+                                null, // 11 Date of Filing
+                                null, // 12 Valid From
+                                null, // 13 Valid Upto
+                                null, // 14 Next Due Date
+                                null, // 15 Responsibility
+                                null, // 16 Responsible Person
+
+                                null, null, null, null, null, null, // 17-22 Apr-Sep
+                                null, null, null, null, null, null, // 23-28 Oct-Mar
+
+                                'Pending', // 29 Status
+                                null, // 30 Remarks
+
+                                value.group_slno,     // 31 Hidden Group ID
+                                value.legal_act_slno  // 32 Hidden Legal Act ID
+                            ]);
+                        });
+
+                        InitializeHandsontable(legalActData);
+                    },
+
+                    error: function (xhr, status, error) {
+                        Swal.fire("Error", "Unable to load Legal Act master records: " + error, "error");
+                    }
+                });
+            }
+
+            function dateColumn() {
+                return {
+                    type: 'date',
+                    allowInvalid: false,
+                    dateFormat: 'DD-MM-YYYY',
+                    correctFormat: true,
+                    datePickerConfig: {
+                        firstDay: 1,
+                        format: 'DD-MM-YYYY',
+                        showWeekNumber: true,
+                        numberOfMonths: 1
+                    }
+                };
+            }
+
+            function InitializeHandsontable(legalActData) {
+
+                var $container1 = $("#hot");
+
+                $container1.handsontable({
+                    data: legalActData,
+
+                    startRows: 1,
+                    rowHeaders: true,
+                    rowHeaderWidth: 50,
+                    width: '100%',
+                    height: 400,
+
+                    colWidths: [
+                        500, 250, 500, 300, 250, 200,
+                        150, 180, 180, 200, 100,
+                        150, 130, 130, 150, 150, 180,
+                        200, 200, 200, 200, 200, 200,
+                        200, 200, 200, 200, 200, 200,
+                        150, 200, 0.1, 0.1
+                    ],
+
+                    colHeaders: [
+                        'Group',
+                        'Activity Description',
+                        'Act / Law / Rules Name',
+                        'Amendment / Version Date / Year',
+                        'Rule / Section Applicable',
+                        'Regulatory Body',
+                        "<span class='mandatory'>Form Nos</span>",
+                        "<span class='mandatory'>Frequency of Renewal</span>",
+                        "<span class='mandatory'>Frequency of Returns</span>",
+                        "<span class='mandatory'>Frequency of Entry / Submission</span>",
+                        "<span class='mandatory'>Frequency</span>",
+                        "<span class='mandatory'>Date of Filing</span>",
+                        "<span class='mandatory'>Valid From</span>",
+                        "<span class='mandatory'>Valid Upto</span>",
+                        "<span class='mandatory'>Next Due Date</span>",
+                        "<span class='mandatory'>Responsibility</span>",
+                        "<span class='mandatory'>Responsible Person</span>",
+
+                        'April', 'May', 'June', 'July', 'August', 'September',
+                        'October', 'November', 'December', 'January', 'February', 'March',
+
+                        'Status',
+                        'Remarks',
+                        'Group Slno',
+                        'Legal Act Slno'
+                    ],
+
+                    columns: [
+                        { type: 'text', readOnly: true },
+                        { type: 'text', readOnly: true },
+                        { type: 'text', readOnly: true },
+                        { type: 'text', readOnly: true },
+                        { type: 'text', readOnly: true },
+                        { type: 'text', readOnly: true },
+
+                        { type: 'text' },  // 6  Form Nos
+                        { type: 'text' },  // 7  Frequency of Renewal
+                        { type: 'text' },  // 8  Frequency of Returns
+                        { type: 'text' },  // 9  Frequency of Entry / Submission
+                        { type: 'text' },  // 10 Frequency
+                        { type: 'text' },  // 11 Date of Filing
+
+                        dateColumn(),      // 12 Valid From
+                        dateColumn(),      // 13 Valid Upto
+                        dateColumn(),      // 14 Next Due Date
+
+                        { type: 'text' },  // 15 Responsibility
+                        {
+                            type: 'dropdown',
+                            source: employees,
+                            strict: true,
+                            allowInvalid: false
+                        },                 // 16 Responsible Person
+
+                        // April to March (file upload cells)
+                        { renderer: fileUploadRenderer, readOnly: true },
+                        { renderer: fileUploadRenderer, readOnly: true },
+                        { renderer: fileUploadRenderer, readOnly: true },
+                        { renderer: fileUploadRenderer, readOnly: true },
+                        { renderer: fileUploadRenderer, readOnly: true },
+                        { renderer: fileUploadRenderer, readOnly: true },
+                        { renderer: fileUploadRenderer, readOnly: true },
+                        { renderer: fileUploadRenderer, readOnly: true },
+                        { renderer: fileUploadRenderer, readOnly: true },
+                        { renderer: fileUploadRenderer, readOnly: true },
+                        { renderer: fileUploadRenderer, readOnly: true },
+                        { renderer: fileUploadRenderer, readOnly: true },
+
+                        {
+                            type: 'dropdown',
+                            source: ['Pending', 'InProgress', 'Completed'],
+                            strict: true,
+                            allowInvalid: false
+                        },                 // 29 Status
+
+                        { type: 'text' },  // 30 Remarks
+
+                        // Hidden IDs
+                        { type: 'numeric', readOnly: true },
+                        { type: 'numeric', readOnly: true }
+                    ],
+
+                    beforeKeyDown: function (e) {
+
+                        var selected = this.getSelected();
+                        var sel = (selected && selected.length) ? selected[selected.length - 1] : null;
+
+                        // Frequency column = 10
+                        if (!sel || sel[1] !== 10 || e.ctrlKey || e.metaKey || e.altKey) {
+                            return;
+                        }
+
+                        if (e.key && e.key.length === 1 && !/^[0-9]$/.test(e.key)) {
+                            e.stopImmediatePropagation();
+                            e.preventDefault();
+                        }
+                    },
+
+                    beforeChange: function (changes, source) {
+
+                        if (!changes || source === 'loadData') return;
+
+                        var rejected = false;
+
+                        for (var i = changes.length - 1; i >= 0; i--) {
+
+                            if (!changes[i] || changes[i][1] !== 10) continue;
+
+                            var newValue = changes[i][3];
+
+                            if (newValue !== null &&
+                                newValue !== undefined &&
+                                String(newValue).trim() !== '' &&
+                                !(/^[0-9]+$/.test(String(newValue).trim()) && Number(newValue) > 0)) {
+
+                                changes.splice(i, 1);
+                                rejected = true;
+                            }
+                        }
+
+                        if (rejected) {
+                            Swal.fire(
+                                "Invalid Frequency",
+                                "Only positive whole numbers are allowed (e.g. 6).",
+                                "warning"
+                            );
+
+                            if (changes.length === 0) {
+                                return false;
+                            }
+                        }
+                    },
+
+                    minSpareRows: 0,
+                    outsideClickDeselects: false,
+
+                    contextMenu: {
+                        items: {
+                            row_above: {
+                                name: 'Insert row above',
+                                callback: function () {
+                                    var selected = (this.getSelected() || []).slice(-1)[0];
+                                    if (selected) {
+                                        this.alter('insert_row', selected[0]);
+                                        applyMonthColumnPermissions(false);
+                                    }
+                                }
+                            },
+
+                            row_below: {
+                                name: 'Insert row below',
+                                callback: function () {
+                                    var selected = (this.getSelected() || []).slice(-1)[0];
+                                    if (selected) {
+                                        this.alter('insert_row', selected[0] + 1);
+                                        applyMonthColumnPermissions(false);
+                                    }
+                                }
+                            },
+
+                            remove_row: {
+                                name: 'Delete row',
+                                callback: function () {
+                                    var selected = this.getSelected();
+                                    if (selected) {
+                                        var startRow = selected[0][0];
+                                        var endRow = selected[0][2];
+                                        this.alter('remove_row', startRow, endRow - startRow + 1);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+
+                hot = $container1.handsontable('getInstance');
+                applyMonthColumnPermissions(false);
+            }
+
+            // ---------------------------------------------------------
+            // Save / Submit
+            // ---------------------------------------------------------
+            function saveLegalAct(status) {
+
+                if (!hot) {
+                    Swal.fire("Warning", "The grid is still loading. Please wait.", "warning");
+                    return;
+                }
+
+                if (!$('#month').val()) {
+                    Swal.fire("Warning", "Please select a month.", "warning");
+                    return;
+                }
+
+                if (!$('#entry_dt').val()) {
+                    Swal.fire("Warning", "Please select Entry Date.", "warning");
+                    return;
+                }
+
+                var children = [];
+                var childSourceRows = [];
+                var data = hot.getData();
+
+                        var selectedColumn = getSelectedMonthColumn();
+
+        var mandatoryColumns = [
+            { index: 0, name: 'Group' },
+            { index: 1, name: 'Activity Description' },
+            { index: 2, name: 'Act / Law / Rules Name' },
+            { index: 3, name: 'Amendment / Version Date / Year' },
+            { index: 4, name: 'Rule / Section Applicable' },
+            { index: 5, name: 'Regulatory Body' },
+            { index: 6, name: 'Form Nos' },
+            { index: 7, name: 'Frequency of Renewal' },
+            { index: 8, name: 'Frequency of Returns' },
+            { index: 9, name: 'Frequency of Entry / Submission' },
+            { index: 10, name: 'Frequency' },
+            { index: 11, name: 'Date of Filing' },
+            { index: 12, name: 'Valid From' },
+            { index: 13, name: 'Valid Upto' },
+            { index: 14, name: 'Next Due Date' },
+            { index: 15, name: 'Responsibility' },
+            { index: 16, name: 'Responsible Person' },
+            { index: 29, name: 'Status' },
+            { index: 31, name: 'Group Slno' },
+            { index: 32, name: 'Legal Act Slno' }
+        ];
+
+        var validationErrors = [];
+        var frequencyErrors = [];
+
+        data.forEach(function (row, rowIndex) {
+
+                    // Skip rows that are not tied to a Legal Act master record
+                    if (!row[32]) return;
+                                    if (status === "Y") {
+            if (selectedColumn === null) {
+                validationErrors.push('Please select a valid month.');
+            } else {
+                var monthMeta = hot.getCellMeta(rowIndex, selectedColumn);
+                var monthFiles = monthMeta.fileData || [];
+
+                if (monthFiles.length === 0) {
+                    var selectedMonthInfo = monthColumns.filter(function (m) {
+                        return m.col === selectedColumn;
+                    })[0];
+
+                    validationErrors.push(
+                        'Row ' + (rowIndex + 1) +
+                        ': ' + (selectedMonthInfo ? selectedMonthInfo.field : 'Selected month') +
+                        ' entry/file is mandatory.'
+                    );
+                }
+            }
+        }
+                    var freqVal = row[10];
+
+                    if (freqVal !== null &&
+                        freqVal !== undefined &&
+                        String(freqVal).trim() !== '' &&
+                        !(/^[0-9]+$/.test(String(freqVal).trim()) && Number(freqVal) > 0)) {
+
+                        frequencyErrors.push('Row ' + (rowIndex + 1) + ': Frequency must be a positive whole number.');
+                    }
+
+                    if (status === "Y") {
+                        mandatoryColumns.forEach(function (column) {
+                            var value = row[column.index];
+
+                            if (value === null || value === undefined || String(value).trim() === '') {
+                                validationErrors.push('Row ' + (rowIndex + 1) + ': ' + column.name);
+                            }
+                        });
+                    }
+
+                    children.push({
+
+                        // Legal Act Master and Group references
+                        legal_act_slno: row[32],
+                        group_slno: row[31],
+                        group_desc: row[0],
+
+                        // Legal Act details
+                        activity_description: row[1],
+                        act_law_rules_name: row[2],
+                        amendment_version_date_year: row[3],
+                        rule_section_applicable: row[4],
+                        regulatory_body: row[5],
+
+                        // Compliance details
+                        form_no: row[6],
+                        freq_renewal: row[7],
+                        freq_returns: row[8],
+                        freq_entry_submission: row[9],
+                        freq: row[10] === '' ? null : row[10],
+                        date_of_filing: row[11],
+                        valid_from: row[12],
+                        valid_upto: row[13],
+                        next_due_date: row[14],
+                        responsibility: row[15],
+                        responsible_person: row[16],
+
+                        // Employee ID
+                        resp_Slno: employeeLookup[row[16]] || null,
+
+                        // Month file paths are filled in by the server after the upload is saved
+                        Apr: null, May: null, Jun: null, Jul: null, Aug: null, Sep: null,
+                        Oct: null, Nov: null, Dec: null, Jan: null, Feb: null, Mar: null,
+
+                        status: row[29],
+                        remarks: row[30],
+
+                        submit_status: status,
+                        fin_year: $('#fin_year').val(),
+                        month: $('#month').val()
+                    });
+
+                    childSourceRows.push(rowIndex);
+                });
+
+                if (frequencyErrors.length > 0) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Invalid Frequency',
+                        html: '<div style="text-align:left;"><ul><li>' +
+                            frequencyErrors.join('</li><li>') + '</li></ul></div>'
+                    });
+                    return;
+                }
+
+                if (status === "Y" && validationErrors.length > 0) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Please fill all mandatory fields',
+                        html: '<div style="text-align:left; max-height:300px; overflow-y:auto;"><ul><li>' +
+                            validationErrors.join('</li><li>') + '</li></ul></div>'
+                    });
+                    return;
+                }
+
+                if (children.length === 0) {
+                    Swal.fire("Warning", "No Legal Act master records are available to save.", "warning");
+                    return;
+                }
+
+                var request = {
+                    entry_by: $('#entry_by').val(),
+                    entry_dt: $('#entry_dt').val(),
+                    fin_year: $('#fin_year').val(),
+                    month: $('#month').val(),
+                    submit_status: status,
+                    children: children
+                };
+
+                var formData = new FormData();
+                formData.append("modelJson", JSON.stringify(request));
+
+                // Only the selected month's column can carry files
+                var selectedColumn = getSelectedMonthColumn();
+                var fileMap = [];
+                var fileIndex = 0;
+
+                if (selectedColumn !== null) {
+
+                    var selectedMonth = monthColumns.filter(function (m) {
+                        return m.col === selectedColumn;
+                    })[0];
+
+                    for (var childIndex = 0; childIndex < childSourceRows.length; childIndex++) {
+
+                        var rowIndex = childSourceRows[childIndex];
+                        var cellMeta = hot.getCellMeta(rowIndex, selectedMonth.col);
+                        var selectedFiles = cellMeta.fileData || [];
+
+                        if (selectedFiles.length > 0) {
+
+                            formData.append("files", selectedFiles[0]);
+
+                            fileMap.push({
+                                childIndex: childIndex,
+                                monthField: selectedMonth.field,
+                                fileIndex: fileIndex
+                            });
+
+                            fileIndex++;
+                        }
+                    }
+                }
+
+                formData.append("fileMapJson", JSON.stringify(fileMap));
+
+                $.ajax({
+                    url: '@Url.Action("SaveLegalAct", "LegalActTrans")',
+                    type: 'POST',
+                    data: formData,
+                    processData: false,
+                    contentType: false,
+
+                    headers: {
+                        'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val()
+                    },
+
+                    success: function (response) {
+                        if (response.success) {
+                            Swal.fire("Success", response.message, "success")
+                                .then(function () {
+                                    window.location.href = '@Url.Action("Index", "LegalActTrans")';
+                                });
+                        } else {
+                            Swal.fire("Error", response.message, "error");
+                        }
+                    },
+
+                    error: function (xhr) {
+                        var message = "Error while saving Legal Act data.";
+
+                        if (xhr.responseJSON && xhr.responseJSON.message) {
+                            message = xhr.responseJSON.message;
+                        }
+
+                        Swal.fire("Error", message, "error");
+                    }
+                });
+            }
+
+            $('#btnSave').on('click', function () {
+                saveLegalAct("N");
+            });
+
+            $('#btnSubmit').on('click', function () {
+                saveLegalAct("Y");
+            });
+
+        });
+    </script>
+}
