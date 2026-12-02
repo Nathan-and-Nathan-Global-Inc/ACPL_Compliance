@@ -29,6 +29,21 @@
         else if (msg == 'Data Deleted') {
             showDeleteAlert();
         }
+        else if (msg == 'LegalActInUseEdit') {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Cannot Delete',
+            text: 'You cannot modify this Act as data is present in transactions.',
+            confirmButtonText: 'OK'
+        });
+    }else if (msg == 'LegalActInUseDelete') {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Cannot Delete',
+            text: 'You cannot delete this Act as data is present in transactions.',
+            confirmButtonText: 'OK'
+        });
+    }
     }
     (function() {
         var tableData = @Html.Raw(JsonConvert.SerializeObject(Model));
