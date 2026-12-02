@@ -832,11 +832,24 @@ namespace calibpro.Controllers
                 string formatRev = _config["LegalActReport:FormatRevNo"] ?? "";
                 string formatRevDt = _config["LegalActReport:FormatRevDate"] ?? "";
 
-                string templatePath = Path.Combine(
-                    _env.WebRootPath,
-                    "templates",
-                    "Legal_Act_Report.xlsx"
-                );
+                // Format Rev, Date -> "1, 06.12.2019" (date always written as dd.MM.yyyy)
+                string[] revDateFormats =
+                {
+                    "dd.MM.yyyy", "dd-MM-yyyy", "dd/MM/yyyy", "yyyy-MM-dd", "yyyy-MM-ddTHH:mm:ss", "d.M.yyyy", "d-M-yyyy", "d/M/yyyy"
+                };
+                if (DateTime.TryParseExact(formatRevDt.Trim(), revDateFormats, CultureInfo.InvariantCulture,
+                                           DateTimeStyles.None, out var revDt))
+                    formatRevDt = revDt.ToString("dd.MM.yyyy");
+
+                string formatRevText = string.IsNullOrWhiteSpace(formatRevDt)
+                    ? formatRev.Trim()
+                    : $"{formatRev.Trim()}, {formatRevDt}";
+
+                string templateDir = Path.Combine(_env.WebRootPath, "templates");
+                string templatePath = Path.Combine(templateDir, "Legal_Act_Report.xlsx");
+
+                if (!System.IO.File.Exists(templatePath))
+                    templatePath = Path.Combine(templateDir, "Legal_Act_Report.xlsx");   // older file name
 
                 if (!System.IO.File.Exists(templatePath))
                 {
@@ -849,19 +862,32 @@ namespace calibpro.Controllers
                 if (updatedOn == null || updatedOn == DateTime.MinValue)
                     updatedOn = header.created_dt;
 
+                string baseUrl = $"{Request.Scheme}://{Request.Host}";
+
                 using (var tplStream = new MemoryStream(System.IO.File.ReadAllBytes(templatePath)))
                 using (var package = new ExcelPackage(tplStream))
                 {
                     var ws = package.Workbook.Worksheets[0];
 
-                    // ---- header block (template cells) ----
-                    ws.Cells["N1"].Value = formatNo;                                  // Format No
-                    ws.Cells["N2"].Value = $"{formatRev}, {formatRevDt}";             // Format Rev, Date
-                    ws.Cells["N3"].Value = updatedOn.Value.ToString("dd.MM.yyyy");    // Updated on (Date)
+                    // ---- header block: values sit right of the labels (AG1:AI1 ... AG4:AI4) ----
+                    ws.Cells["AG1"].Value = formatNo;                                  // Format No
+                    ws.Cells["AG2"].Value = formatRevText;             // Format Rev, Date
+                    ws.Cells["AG3"].Value = updatedOn.Value.ToString("dd.MM.yyyy");    // Updated on (Date)
 
-                    // ---- data rows start at row 8 (rows 6-7 are the column headers) ----
-                    int r = 8;
+                    // ---- financial year in the merged cell above the month columns (BK5:CH5) ----
+                    ws.Cells["BK5"].Value = "Financial Year : " + header.fin_year;
+                    ws.Cells["BK5:CH5"].Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
+                    ws.Cells["BK5:CH5"].Style.VerticalAlignment = ExcelVerticalAlignment.Center;
+                    ws.Cells["BK5"].Style.Font.Bold = true;
+
+                    // ---- data rows start at row 7 (rows 5-6 are the column headers) ----
+                    // Template columns: A:B=1-2  C:H=3-8  I:P=9-16  Q:T=17-20  U:W=21-23  X:Z=24-26
+                    // AA:AC=27-29  AD=30  AE:AG=31-33  AH:AJ=34-36  AK:AM=37-39  AN:AP=40-42
+                    // AQ:AU=43-47  AV:AZ=48-52  BA:BE=53-57  BF:BJ=58-62  Apr..Mar=63-86 (2 each)  CI=87
+                    int r = 7;
                     int sn = 1;
+
+                    string[] monthFields = { "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar" };
 
                     foreach (var x in rows)
                     {
@@ -870,39 +896,56 @@ namespace calibpro.Controllers
 
                         string freqRenewal = FormatFrequencyOfRenewal(c.freq_renewal, Convert.ToString(c.freq));
 
-                        // col numbers: A=1 B:C=2-3 D:E=4-5 F:G=6-7 H:I=8-9 J:K=10-11 L:M=12-13
-                        //              N:O=14-15 P:Q=16-17 R:S=18-19 T:U=20-21 V=22 W=23 X=24 Y=25
-                        PutReportCell(ws, r, 1, 1, sn.ToString(), true);
-                        PutReportCell(ws, r, 2, 3, m.group_desc, false);
-                        PutReportCell(ws, r, 4, 5, m.activity_description, false);
-                        PutReportCell(ws, r, 6, 7, m.act_law_rules_name, false);
-                        PutReportCell(ws, r, 8, 9, m.amendment_version_date_year, false);
-                        PutReportCell(ws, r, 10, 11, m.rule_section_applicable, true);
-                        PutReportCell(ws, r, 12, 13, m.regulatory_body, true);
-                        PutReportCell(ws, r, 14, 15, freqRenewal, true);
-                        // NOTE: Frequency of Renewal and Date of Filing both write to columns 14-15,
-                        // so the second overwrites the first. Give one of them its own column range
-                        // that matches your template.
-                        PutReportCell(ws, r, 14, 15, FormatReportDate(c.date_of_filing), true);
-                        PutReportCell(ws, r, 16, 17, FormatReportDate(c.valid_from), true);
-                        PutReportCell(ws, r, 18, 19, FormatReportDate(c.valid_upto), true);
-                        PutReportCell(ws, r, 20, 21, FormatReportDate(c.next_due_date), true);
-                        PutReportCell(ws, r, 22, 22, c.responsibility, true);
-                        PutReportCell(ws, r, 23, 23, c.responsible_person, true);
-                        PutReportCell(ws, r, 24, 24, c.status, true);
-                        PutReportCell(ws, r, 25, 25, c.remarks, false);
+                        PutReportCell(ws, r, 1, 2, sn.ToString(), true);
+                        PutReportCell(ws, r, 3, 8, m.activity_description, false);
+                        PutReportCell(ws, r, 9, 16, m.act_law_rules_name, false);
+                        PutReportCell(ws, r, 17, 20, m.amendment_version_date_year, false);
+                        PutReportCell(ws, r, 21, 23, m.rule_section_applicable, true);
+                        PutReportCell(ws, r, 24, 26, m.regulatory_body, true);
+                        PutReportCell(ws, r, 27, 29, c.responsibility, true);
+                        PutReportCell(ws, r, 30, 30, c.responsible_person, true);
+                        PutReportCell(ws, r, 31, 33, freqRenewal, true);
+                        PutReportCell(ws, r, 34, 36, c.freq_returns, true);
+                        PutReportCell(ws, r, 37, 39, c.freq_entry_submission, true);
+                        PutReportCell(ws, r, 40, 42, c.form_no, true);
+                        PutReportCell(ws, r, 43, 47, FormatReportDate(c.date_of_filing), true);
+                        PutReportCell(ws, r, 48, 52, FormatReportDate(c.valid_from), true);
+                        PutReportCell(ws, r, 53, 57, FormatReportDate(c.valid_upto), true);
+                        PutReportCell(ws, r, 58, 62, FormatReportDate(c.next_due_date), true);
+
+                        // month cells: file name, linked to the uploaded file
+                        for (int i = 0; i < 12; i++)
+                        {
+                            int col = 63 + (i * 2);
+                            string rel = GetLegalActMonthFilePath(c, monthFields[i]);
+
+                            PutReportCell(ws, r, col, col + 1, ReportFileName(rel), true);
+
+                            if (!string.IsNullOrEmpty(rel))
+                            {
+                                try
+                                {
+                                    var cell = ws.Cells[r, col];
+                                    cell.Hyperlink = new Uri(baseUrl + Url.Content("~/" + rel.TrimStart('/')));
+                                    cell.Style.Font.Color.SetColor(System.Drawing.Color.Blue);
+                                    cell.Style.Font.UnderLine = true;
+                                }
+                                catch { /* keep the plain file name if the link cannot be built */ }
+                            }
+                        }
+
+                        PutReportCell(ws, r, 87, 87, c.status, true);
 
                         // merged cells do not auto-fit, so estimate the row height from the longest text
                         int lines = new[]
                         {
-                            LineCount(m.group_desc, 18),
-                            LineCount(m.activity_description, 18),
-                            LineCount(m.act_law_rules_name, 18),
-                            LineCount(m.amendment_version_date_year, 18),
-                            LineCount(m.rule_section_applicable, 18),
-                            LineCount(m.regulatory_body, 18),
-                            LineCount(c.responsible_person, 9),
-                            LineCount(c.remarks, 10)
+                            LineCount(m.activity_description, 44),
+                            LineCount(m.act_law_rules_name, 58),
+                            LineCount(m.amendment_version_date_year, 28),
+                            LineCount(m.rule_section_applicable, 20),
+                            LineCount(m.regulatory_body, 20),
+                            LineCount(c.responsible_person, 12),
+                            LineCount(c.form_no, 20)
                         }.Max();
                         ws.Row(r).Height = Math.Max(24, lines * 12.5);
 
@@ -975,6 +1018,16 @@ namespace calibpro.Controllers
                 return $"{n.ToString("0.##", CultureInfo.InvariantCulture)} {unit}".Trim();
             }
             return $"{freq} {unit}".Trim();
+        }
+
+        // "uploads/legalact/2026-2027/2026-04/12_guid_name.pdf" -> "name.pdf"
+        private static string ReportFileName(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return "";
+
+            string name = path.Split('/').Last();
+            var parts = name.Split('_');
+            return parts.Length > 2 ? string.Join("_", parts.Skip(2)) : name;
         }
 
         // dates are stored as text (dd-MM-yyyy from the grid, sometimes yyyy-MM-dd) -> dd-MM-yyyy
