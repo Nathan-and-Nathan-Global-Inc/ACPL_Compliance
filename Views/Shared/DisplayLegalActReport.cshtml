@@ -1,203 +1,98 @@
-﻿@model IEnumerable<Class_legal_act_report>
+﻿@using calibpro.Controllers
+@model LegalActReportResult
+<style>
+    #tblidx thead th {
+        background-color: #bfbfbf;
+        color: #212529;
+        font-weight: 600;
+        text-align: center;
+        vertical-align: middle;
+        border: 1px solid #6c757d;
+    }
+</style>
+@{
+    string[] monthHeads = { "April", "May", "June", "July", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "March" };
+
+    string FileLabel(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return "";
+        var parts = path.Split('/').Last().Split('_');
+        return parts.Length > 2 ? string.Join("_", parts.Skip(2)) : path.Split('/').Last();
+    }
+}
+
+@if (!string.IsNullOrEmpty(Model.month))
+{
+    <div class="px-2 py-1 text-muted">
+        Financial Year @Model.fin_year &nbsp;|&nbsp; Data up to
+        @(DateTime.TryParseExact(Model.month + "-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.None, out var shownMonth)
+            ? shownMonth.ToString("MMMM yyyy") : Model.month)
+</div>
+}
 
 <div style="overflow:auto;">
     <table class="table table-bordered table-hover" id="tblidx">
         <thead style="text-wrap:none">
             <tr>
-                <th>
-                    Slno
-                </th>
-                <th>
-                    Activity Description
-                </th>
-                <th>
-                    Act Groups
-                </th>
-                <th>
-                    Name of the Act/Law/Rules
-                </th>
-                <th>
-                    Amendment / Version / Date / Year of release
-                </th>
-                <th>
-                    Rule / Section applicable
-                </th>
-                <th>
-                Regulatory Body
-                </th>
-                <th>
-                    Responsibility
-                </th>
-                <th>
-                    Responsibility Person
-                </th>
-                <th>
-                    Frequency of renewal
-                </th>
-                <th>
-                    Frequency of returns
-                </th>
-                <th>
-                    Frequency of Entry submission
-                </th>
-                <th>
-                    Form No./ Document
-                </th>
-                <th>
-                    Date of Filing
-                </th>
-                <th>
-                    Valid From
-                </th>
-                <th>
-                    Valid Upto
-                </th>
-                <th>
-                    Next Due Date for application filing
-                </th>
-               
-                <th>
-                    April
-                </th>
-                <th>
-                    May
-                </th>
-                <th>
-                    June
-                </th>
-                <th>
-                    July
-                </th>
-                <th>
-                    Aug
-                </th>
-                <th>
-                    Sep
-                </th>
-                <th>
-                    Oct
-                </th>
-                <th>
-                    Nov
-                </th>
-                <th>
-                    Dec
-                </th>
-                <th>
-                    Jan
-                </th>
-                <th>
-                    Feb
-                </th>
-                <th>
-                    March
-                </th>
-                <th>
-                    FY Onwards
-                </th>
-                <th>
-                    COMPLIANCE STATUS
-                </th>
+                <th>Slno</th>
+                <th>Activity Description</th>
+                <th>Act Groups</th>
+                <th>Name of the Act/Law/Rules</th>
+                <th>Amendment / Version / Date / Year of release</th>
+                <th>Rule / Section applicable</th>
+                <th>Regulatory Body</th>
+                <th>Responsibility</th>
+                <th>Responsibility Person</th>
+                <th>Frequency of renewal</th>
+                <th>Frequency of returns</th>
+                <th>Frequency of Entry submission</th>
+                <th>Form No./ Document</th>
+                <th>Date of Filing</th>
+                <th>Valid From</th>
+                <th>Valid Upto</th>
+                <th>Next Due Date for application filing</th>
+                @foreach (var h in monthHeads)
+                {
+                    <th>@h</th>
+                }
+                <th>COMPLIANCE STATUS</th>
             </tr>
         </thead>
         <tbody>
-            @foreach (var item in ViewBag.indexdata)
+            @{
+                int sn = 1;
+            }
+            @foreach (var item in Model.rows)
             {
                 <tr>
-
-                    <td>
-                        @item.legal_act_slno
-                    </td>
-                    <td>
-                        @item.activity_description
-                    </td>
-                    <td>
-                        @item.group_desc
-                    </td>
-                    <td>
-                        @item.act_law_rules_name
-                    </td>
-                    <td>
-                        @item.amendment_version_date_year
-                    </td>
-                    <td>
-                        @item.rule_section_applicable
-                    </td>
-                    <td>
-                        @item.regulatory_body
-                    </td>
-                    <td>
-                        @item.responsibility
-                    </td>
-                    <td>
-                        @item.responsibility_person
-                    </td>
-                    <td>
-                        @item.freq_renewal
-                    </td>
-                    <td>
-                        @item.freq_returns
-                    </td>
-                    <td>
-                        @item.freq_entry_submission
-                    </td>
-                    <td>
-                        @item.form_no
-                    </td>
-                    <td>
-                        @item.date_filing
-                    </td>
-                    <td>
-                        @item.valid_from
-                    </td>
-                    <td>
-                        @item.valid_upto
-                    </td>
-                    <td>
-                        @item.next_due_for_application_filing
-                    </td>
-                    <td>
-                        @item.apr
-                    </td>
-                    <td>
-                        @item.may
-                    </td>
-                    <td>
-                        @item.jun
-                    </td>
-                    <td>
-                        @item.jul
-                    </td>
-                    <td>
-                        @item.aug
-                    </td>
-                    <td>
-                        @item.sep
-                    </td>
-                    <td>
-                        @item.oct
-                    </td>
-                    <td>
-                        @item.nov
-                    </td>
-                    <td>
-                        @item.dec
-                    </td>
-                    <td>
-                        @item.jan
-                    </td>
-                    <td>
-                        @item.feb
-                    </td>
-                    <td>
-                        @item.mar
-                    </td>
-                    <td>
-                        @item.fy_onwards
-                    </td>
-                    <td>
-                        @item.compliance_status
-                    </td>
+                    <td>@(sn++)</td>
+                    <td>@item.activity_description</td>
+                    <td>@item.group_desc</td>
+                    <td>@item.act_law_rules_name</td>
+                    <td>@item.amendment_version_date_year</td>
+                    <td>@item.rule_section_applicable</td>
+                    <td>@item.regulatory_body</td>
+                    <td>@item.responsibility</td>
+                    <td>@item.responsible_person</td>
+                    <td>@item.freq_renewal</td>
+                    <td>@item.freq_returns</td>
+                    <td>@item.freq_entry_submission</td>
+                    <td>@item.form_no</td>
+                    <td>@item.date_of_filing</td>
+                    <td>@item.valid_from</td>
+                    <td>@item.valid_upto</td>
+                    <td>@item.next_due_date</td>
+                    @foreach (var file in item.month_files)
+                    {
+                        <td>
+                            @if (!string.IsNullOrWhiteSpace(file))
+                            {
+                                <a href="@Url.Content("~/" + file.TrimStart('/'))" target="_blank">@FileLabel(file)</a>
+                            }
+                        </td>
+                    }
+                    <td>@item.status</td>
                 </tr>
             }
         </tbody>

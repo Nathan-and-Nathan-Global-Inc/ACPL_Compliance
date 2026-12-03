@@ -19,28 +19,28 @@
             <div class="col-md-4">
                 <div class="mb-3">
                     <label asp-for="legal_requirement" class="form-label mandatory">Legal Requirement <span id="ActCharCount">(0/500 chars allowed)</span></label>
-                    <input asp-for="legal_requirement" class="form-control" id="legal_requirement" maxlength="500" />
+                    <textarea asp-for="legal_requirement" class="form-control" id="legal_requirement" maxlength="500"></textarea>
                     <span asp-validation-for="legal_requirement" class="text-danger"></span>
                 </div>
             </div>
             <div class="col-md-4">
                 <div class="mb-3">
                     <label asp-for="compliance_rule_act_reference" class="form-label mandatory">Compliance Rule / Act Reference <span id="RulCharCount">(0/500 chars allowed)</span></label>
-                    <input asp-for="compliance_rule_act_reference" class="form-control" id="compliance_rule_act_reference" maxlength="500" />
+                    <textarea asp-for="compliance_rule_act_reference" class="form-control" id="compliance_rule_act_reference" maxlength="500"></textarea>
                     <span asp-validation-for="compliance_rule_act_reference" class="text-danger"></span>
                 </div>
             </div>
             <div class="col-md-4">
                 <div class="mb-3">
                     <label asp-for="compliance_approving_authority" class="form-label mandatory">Compliance Approving Authority <span id="ApprCharCount">(0/200 chars allowed)</span></label>
-                    <input asp-for="compliance_approving_authority" class="form-control" id="compliance_approving_authority" maxlength="200" />
+                    <textarea asp-for="compliance_approving_authority" class="form-control" id="compliance_approving_authority" maxlength="200"></textarea>
                     <span asp-validation-for="compliance_approving_authority" class="text-danger"></span>
                 </div>
             </div>
             <div class="col-md-6">
                 <div class="mb-3">
                     <label asp-for="appointed_competent_person" class="form-label mandatory">Name of the appointed / designated competent person <span id="NameCharCount">(0/200 chars allowed)</span></label>
-                    <input asp-for="appointed_competent_person" class="form-control" id="appointed_competent_person" maxlength="200"/>
+                    <textarea asp-for="appointed_competent_person" class="form-control" id="appointed_competent_person" maxlength="200"></textarea>
                     <span asp-validation-for="appointed_competent_person" class="text-danger"></span>
                 </div>
             </div>
