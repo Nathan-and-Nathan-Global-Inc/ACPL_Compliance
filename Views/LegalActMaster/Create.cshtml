@@ -1,76 +1,181 @@
-@model Class_legal_act_master
+﻿@model Class_legal_act_master
 
 @{
     ViewData["Title"] = "Create Legal Act";
 }
 
-<div class="container mt-3">
-    <h2>Create Legal Act</h2>
-    <hr />
-    <form asp-action="Create" method="post" id="group-form">
-        <div class="row">
-            <div class="col-md-2">
-                <div class="mb-3">
-                    <label asp-for="effective_dt" class="form-label mandatory"></label>
-                    <input asp-for="effective_dt" class="form-control" id="effective_dt" type="date" />
-                    <span asp-validation-for="effective_dt" class="text-danger"></span>
+<style>
+    .tracker-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+        background-color: #ffffff;
+    }
+
+    .tracker-header {
+        background-color: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 1rem 1.5rem;
+        border-top-left-radius: 10px;
+        border-top-right-radius: 10px;
+    }
+
+    .section-title {
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: #1e293b;
+        border-bottom: 2px solid #e2e8f0;
+        padding-bottom: 0.45rem;
+        margin-bottom: 1.15rem;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+    }
+
+    .char-counter {
+        font-size: 0.78rem;
+        font-weight: 400;
+        color: #64748b;
+    }
+
+    .schedule-box {
+        background-color: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 1.25rem;
+        height: 100%;
+    }
+</style>
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-11">
+            <div class="card tracker-card">
+                <!-- Header -->
+                <div class="tracker-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <h4 class="mb-0 fw-bold text-dark">Create Legal Act</h4>
+                        <small class="text-muted">Add act group, statutory requirement, rule reference, and regulatory authority</small>
+                    </div>
                 </div>
-            </div>
-            <div class="col-md-5">
-                <div class="mb-3">
-                    <label asp-for="group_slno" class="form-label mandatory">Act Groups </label>
-                    <select asp-for="group_slno" class="form-select myselect mandatory-field" data-display-name="Group" id="group_desc"
-                            asp-items="@(new SelectList(ViewBag.group_desc, "id", "group_desc"))">
-                        <option value="0" selected>Select..</option>
-                    </select>
-                    <span asp-validation-for="group_slno" class="text-danger"></span>
-                </div>
-            </div>
-            <div class="col-md-5">
-                <div class="mb-3">
-                    <label asp-for="activity_description" class="form-label mandatory">Activity Description <span id="ActCharCount">(0/500 chars allowed)</span></label>
-                    <textarea asp-for="activity_description" class="form-control" id="activity_description" maxlength="500"></textarea>
-                    <span asp-validation-for="activity_description" class="text-danger"></span>
+
+                <!-- Body -->
+                <div class="card-body p-4">
+                    <form asp-action="Create" method="post" id="group-form">
+                        <div class="row g-4">
+                            <!-- Left Column: Act & Activity Details -->
+                            <div class="col-md-7">
+                                <div class="section-title">Act & Activity Details</div>
+
+                                <div class="row g-3 mb-3">
+                                    <div class="col-sm-4">
+                                        <label asp-for="effective_dt" class="form-label mandatory fw-semibold"></label>
+                                        <input asp-for="effective_dt"
+                                               class="form-control"
+                                               id="effective_dt"
+                                               type="date" />
+                                        <span asp-validation-for="effective_dt" class="text-danger small"></span>
+                                    </div>
+
+                                    <div class="col-sm-8">
+                                        <label asp-for="group_slno" class="form-label mandatory fw-semibold">Act Groups</label>
+                                        <select asp-for="group_slno"
+                                                class="form-select myselect mandatory-field"
+                                                data-display-name="Group"
+                                                id="group_desc"
+                                                asp-items="@(new SelectList(ViewBag.group_desc, "id", "group_desc"))">
+                                            <option value="0" selected>Select..</option>
+                                        </select>
+                                        <span asp-validation-for="group_slno" class="text-danger small"></span>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <label asp-for="activity_description" class="form-label mandatory mb-0 fw-semibold">Activity Description</label>
+                                        <span id="ActCharCount" class="char-counter">(0/500 chars allowed)</span>
+                                    </div>
+                                    <textarea asp-for="activity_description"
+                                              class="form-control"
+                                              id="activity_description"
+                                              maxlength="500"
+                                              rows="3"
+                                              placeholder="Enter activity description..."></textarea>
+                                    <span asp-validation-for="activity_description" class="text-danger small"></span>
+                                </div>
+
+                                <div class="mb-0">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <label asp-for="act_law_rules_name" class="form-label mandatory mb-0 fw-semibold">Name of the Act / Law / Rules</label>
+                                        <span id="NameCharCount" class="char-counter">(0/500 chars allowed)</span>
+                                    </div>
+                                    <textarea asp-for="act_law_rules_name"
+                                              class="form-control"
+                                              id="act_law_rules_name"
+                                              maxlength="500"
+                                              rows="3"
+                                              placeholder="Enter full name of the Act, Law, or Rules..."></textarea>
+                                    <span asp-validation-for="act_law_rules_name" class="text-danger small"></span>
+                                </div>
+                            </div>
+
+                            <!-- Right Column: Regulatory & Compliance Reference -->
+                            <div class="col-md-5">
+                                <div class="schedule-box">
+                                    <div class="section-title">Regulatory & Rule Reference</div>
+
+                                    <div class="mb-3">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <label asp-for="amendment_version_date_year" class="form-label mandatory mb-0 fw-semibold">Amendment / Version / Release</label>
+                                            <span id="AmendCharCount" class="char-counter">(0/100)</span>
+                                        </div>
+                                        <input asp-for="amendment_version_date_year"
+                                               class="form-control"
+                                               id="amendment_version_date_year"
+                                               maxlength="100"
+                                               placeholder="e.g., Amendment 2024 / Ver 2.0" />
+                                        <span asp-validation-for="amendment_version_date_year" class="text-danger small"></span>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <label asp-for="rule_section_applicable" class="form-label mandatory mb-0 fw-semibold">Rule / Section Applicable</label>
+                                            <span id="RuleCharCount" class="char-counter">(0/100)</span>
+                                        </div>
+                                        <input asp-for="rule_section_applicable"
+                                               class="form-control"
+                                               id="rule_section_applicable"
+                                               maxlength="100"
+                                               placeholder="e.g., Section 12, Rule 4(A)" />
+                                        <span asp-validation-for="rule_section_applicable" class="text-danger small"></span>
+                                    </div>
+
+                                    <div class="mb-0">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <label asp-for="regulatory_body" class="form-label mandatory mb-0 fw-semibold">Regulatory Body</label>
+                                            <span id="RegCharCount" class="char-counter">(0/100)</span>
+                                        </div>
+                                        <input asp-for="regulatory_body"
+                                               class="form-control"
+                                               id="regulatory_body"
+                                               maxlength="100"
+                                               placeholder="Enter regulatory authority" />
+                                        <span asp-validation-for="regulatory_body" class="text-danger small"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Actions -->
+                        <hr class="my-4" />
+                        <div class="d-flex justify-content-end gap-2">
+                            <a asp-action="Index" class="btn btn-secondary btn-list px-4">List</a>
+                            <button type="submit" class="btn btn-primary btn-submit px-4" id="submit-btn">Submit</button>
+                        </div>
+                    </form>
                 </div>
             </div>
         </div>
-            <div class="row">
-            <div class="col-md-5">
-                <div class="mb-3">
-                    <label asp-for="act_law_rules_name" class="form-label mandatory">Name of the Act/Law/Rules <span id="NameCharCount">(0/500 chars allowed)</span></label>
-                    <textarea asp-for="act_law_rules_name" class="form-control" id="act_law_rules_name" maxlength="500"></textarea>
-                    <span asp-validation-for="act_law_rules_name" class="text-danger"></span>
-                </div>
-                </div>
-            </div>
-            <div class="row">
-            <div class="col-md-5">
-                <div class="mb-3">
-                    <label asp-for="amendment_version_date_year" class="form-label mandatory">Amendment / Version / Date / Year of Release <span id="AmendCharCount">(0/100 chars allowed)</span></label>
-                    <input asp-for="amendment_version_date_year" class="form-control" id="amendment_version_date_year" maxlength="100" />
-                    <span asp-validation-for="amendment_version_date_year" class="text-danger"></span>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="mb-3">
-                    <label asp-for="rule_section_applicable" class="form-label mandatory">Rule / Section Applicable <span id="RuleCharCount">(0/100 chars allowed)</span></label>
-                    <input asp-for="rule_section_applicable" class="form-control" id="rule_section_applicable" maxlength="100" />
-                    <span asp-validation-for="rule_section_applicable" class="text-danger"></span>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="mb-3">
-                    <label asp-for="regulatory_body" class="form-label mandatory">Regulatory Body <span id="RegCharCount">(0/100 chars allowed)</span></label>
-                    <input asp-for="regulatory_body" class="form-control" id="regulatory_body" maxlength="100" />
-                    <span asp-validation-for="regulatory_body" class="text-danger"></span>
-                </div>
-            </div>
-        </div>
-        <div class="d-flex gap-2">
-            <button type="submit" class="btn btn-submit" id="submit-btn">Submit</button>
-            <a asp-action="Index" class="btn btn-list">List</a>
-        </div>
-    </form>
+    </div>
 </div>
 
 @section Scripts {
@@ -78,6 +183,14 @@
 
     <script>
         $(document).ready(function () {
+
+            // Initialize Select2 if used globally
+            if ($.fn.select2) {
+                $('.myselect').select2({
+                    theme: "bootstrap-5",
+                    width: '100%'
+                });
+            }
 
             // Set the current date as the default Effective Date
             const currentDate = new Date();
@@ -88,71 +201,47 @@
 
             $('#effective_dt').val(formattedDate);
 
-
-            // Activity Description - 500 characters
-            function updateCharCount(inputId, countId, maxLength) {
+            // Common character count function
+            function updateCharCount(inputId, countId, maxLength, compact) {
                 const value = $('#' + inputId).val() || '';
-                $('#' + countId).text(
-                    '(' + value.length + '/' + maxLength + ' chars allowed)'
-                );
+                const text = compact
+                    ? '(' + value.length + '/' + maxLength + ')'
+                    : '(' + value.length + '/' + maxLength + ' chars allowed)';
+                $('#' + countId).text(text);
             }
 
             // Activity Description
             $('#activity_description').on('input', function () {
-                updateCharCount(
-                    'activity_description',
-                    'ActCharCount',
-                    500
-                );
+                updateCharCount('activity_description', 'ActCharCount', 500, false);
             });
 
             // Name of the Act/Law/Rules
             $('#act_law_rules_name').on('input', function () {
-                updateCharCount(
-                    'act_law_rules_name',
-                    'NameCharCount',
-                    500
-                );
+                updateCharCount('act_law_rules_name', 'NameCharCount', 500, false);
             });
 
             // Amendment / Version / Date / Year of Release
             $('#amendment_version_date_year').on('input', function () {
-                updateCharCount(
-                    'amendment_version_date_year',
-                    'AmendCharCount',
-                    100
-                );
+                updateCharCount('amendment_version_date_year', 'AmendCharCount', 100, true);
             });
 
             // Rule / Section Applicable
             $('#rule_section_applicable').on('input', function () {
-                updateCharCount(
-                    'rule_section_applicable',
-                    'RuleCharCount',
-                    100
-                );
+                updateCharCount('rule_section_applicable', 'RuleCharCount', 100, true);
             });
 
             // Regulatory Body
             $('#regulatory_body').on('input', function () {
-                updateCharCount(
-                    'regulatory_body',
-                    'RegCharCount',
-                    100
-                );
+                updateCharCount('regulatory_body', 'RegCharCount', 100, true);
             });
 
-
             // Initialize all character counts on page load
-            updateCharCount('activity_description', 'ActCharCount', 500);
-            updateCharCount('act_law_rules_name', 'NameCharCount', 500);
-            updateCharCount('amendment_version_date_year', 'AmendCharCount', 100);
-            updateCharCount('rule_section_applicable', 'RuleCharCount', 100);
-            updateCharCount('regulatory_body', 'RegCharCount', 100);
+            updateCharCount('activity_description', 'ActCharCount', 500, false);
+            updateCharCount('act_law_rules_name', 'NameCharCount', 500, false);
+            updateCharCount('amendment_version_date_year', 'AmendCharCount', 100, true);
+            updateCharCount('rule_section_applicable', 'RuleCharCount', 100, true);
+            updateCharCount('regulatory_body', 'RegCharCount', 100, true);
 
         });
     </script>
 }
-
-
-

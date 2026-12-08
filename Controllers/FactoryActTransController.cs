@@ -15,7 +15,7 @@ using OfficeOpenXml.Style;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 
-namespace calibpro.Controllers
+namespace compliance.Controllers
 {
     public class FactoryActTransController : Controller
     {
@@ -474,8 +474,8 @@ namespace calibpro.Controllers
         // GET: /Factory Acts/Delete/5
         public IActionResult Delete(int sl)
         {
-            var Factoryact = _db.SelectById<Class_factory_act_master>(sl);
-            if (Factoryact == null || Factoryact.del_status)
+            var Factoryact = _db.SelectById<Class_factory_act_hdr>(sl);
+            if (Factoryact == null)
             {
                 return NotFound();
             }

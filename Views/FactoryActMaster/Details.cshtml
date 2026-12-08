@@ -1,35 +1,126 @@
 @model Class_factory_act_master
 
 @{
-    ViewData["Title"] = "Topic Details";
+    ViewData["Title"] = "Factory Act Master Details";
 }
 
-<div class="container mt-3">
-    <h2>Factory Act Master</h2>
-    <hr />
-    <dl class="row">
-        <dt class="col-sm-3">Id</dt>
-        <dd class="col-sm-9">@Model.factory_act_slno</dd>
+<style>
+    .detail-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+        background-color: #ffffff;
+    }
 
-        <dt class="col-sm-3">Legal Requirement</dt>
-        <dd class="col-sm-9">@Model.legal_requirement</dd>
+    .detail-header {
+        background-color: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 1rem 1.5rem;
+        border-top-left-radius: 10px;
+        border-top-right-radius: 10px;
+    }
 
-        <dt class="col-sm-3">Compliance Rule / Act Reference</dt>
-        <dd class="col-sm-9">@Model.compliance_rule_act_reference</dd>
+    .section-title {
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: #1e293b;
+        border-bottom: 2px solid #e2e8f0;
+        padding-bottom: 0.45rem;
+        margin-bottom: 1.1rem;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+    }
 
-        <dt class="col-sm-3">Compliance Approving Authority</dt>
-        <dd class="col-sm-9">@Model.compliance_approving_authority</dd>
+    .field-box {
+        background-color: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 0.85rem 1rem;
+        height: 100%;
+    }
 
-        <dt class="col-sm-3">Name of the appointed / designated competent person</dt>
-        <dd class="col-sm-9">@Model.appointed_competent_person</dd>
+    .field-label {
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #64748b;
+        text-transform: uppercase;
+        letter-spacing: 0.3px;
+        margin-bottom: 0.3rem;
+    }
 
-        <dt class="col-sm-3">Effective Date</dt>
-        <dd class="col-sm-9">
-            @(Model.effective_dt?.ToString("dd-MM-yyyy") ?? "")
-        </dd>
-    </dl>
-    <div class="d-flex gap-2">
-        <a class="btn btn-warning" asp-action="Edit" asp-route-id="@Model.factory_act_slno">Edit</a>
-        <a class="btn btn-secondary" asp-action="Index">Back</a>
+    .field-value {
+        font-size: 0.95rem;
+        font-weight: 500;
+        color: #0f172a;
+        word-break: break-word;
+    }
+</style>
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <div class="card detail-card">
+                <!-- Header -->
+                <div class="detail-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <h4 class="mb-0 fw-bold text-dark">Factory Act Master Details</h4>
+                        <small class="text-muted">View statutory requirement, competent person, and effective date details</small>
+                    </div>
+                    <span class="badge bg-light text-dark border px-3 py-2">
+                        ID: <strong>@Model.factory_act_slno</strong>
+                    </span>
+                </div>
+
+                <!-- Body -->
+                <div class="card-body p-4">
+                    <!-- Section 1: Requirement & Act Reference -->
+                    <div class="section-title">Requirement & Act Reference</div>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <div class="field-box">
+                                <div class="field-label">Legal Requirement</div>
+                                <div class="field-value">@(string.IsNullOrWhiteSpace(Model.legal_requirement) ? "-" : Model.legal_requirement)</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="field-box">
+                                <div class="field-label">Compliance Rule / Act Reference</div>
+                                <div class="field-value">@(string.IsNullOrWhiteSpace(Model.compliance_rule_act_reference) ? "-" : Model.compliance_rule_act_reference)</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Section 2: Authority, Competent Person & Effective Date -->
+                    <div class="section-title">Authority & Schedule</div>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-5">
+                            <div class="field-box">
+                                <div class="field-label">Approving Authority</div>
+                                <div class="field-value">@(string.IsNullOrWhiteSpace(Model.compliance_approving_authority) ? "-" : Model.compliance_approving_authority)</div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="field-box">
+                                <div class="field-label">Competent Person</div>
+                                <div class="field-value">@(string.IsNullOrWhiteSpace(Model.appointed_competent_person) ? "-" : Model.appointed_competent_person)</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="field-box">
+                                <div class="field-label">Effective Date</div>
+                                <div class="field-value">@(Model.effective_dt?.ToString("dd-MM-yyyy") ?? "-")</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Actions -->
+                    <hr class="my-4" />
+                    <div class="d-flex justify-content-end gap-2">
+                        <a class="btn btn-secondary px-4" asp-action="Index">Back to List</a>
+                        <a class="btn btn-warning px-4" asp-action="Edit" asp-route-id="@Model.factory_act_slno">Edit</a>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 </div>

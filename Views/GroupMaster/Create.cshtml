@@ -1,34 +1,90 @@
-@model Class_group_master
+﻿@model Class_group_master
 
 @{
     ViewData["Title"] = "Create Group";
 }
 
-<div class="container mt-3">
-    <h2>Create Group</h2>
-    <hr />
-    <form asp-action="Create" method="post" id="group-form">
-        <div class="row">
-            <div class="col-md-6">
-                <div class="mb-3">
-                    <label asp-for="group_desc" class="form-label mandatory">Group Description <span id="charCount">(0/300 chars allowed)</span></label>
-                    <input asp-for="group_desc" class="form-control" id="group-desc" maxlength="300" />
-                    <span asp-validation-for="group_desc" class="text-danger"></span>
-                    <div id="group-desc-unique" class="text-danger mt-1" style="display:none"></div>
+<style>
+    .tracker-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+        background-color: #ffffff;
+    }
+
+    .tracker-header {
+        background-color: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 1rem 1.5rem;
+        border-top-left-radius: 10px;
+        border-top-right-radius: 10px;
+    }
+
+    .section-title {
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: #1e293b;
+        border-bottom: 2px solid #e2e8f0;
+        padding-bottom: 0.45rem;
+        margin-bottom: 1.15rem;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+    }
+
+    .char-counter {
+        font-size: 0.78rem;
+        font-weight: 400;
+        color: #64748b;
+    }
+</style>
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card tracker-card">
+                <!-- Header -->
+                <div class="tracker-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <h4 class="mb-0 fw-bold text-dark">Create Group</h4>
+                        <small class="text-muted">Add a new act group classification</small>
+                    </div>
+                </div>
+
+                <!-- Body -->
+                <div class="card-body p-4">
+                    <form asp-action="Create" method="post" id="group-form">                       
+
+                        <div class="mb-2">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label asp-for="group_desc" class="form-label mandatory mb-0 fw-semibold">Group Description</label>
+                                <span id="charCount" class="char-counter">(0/300 chars allowed)</span>
+                            </div>
+                            <input asp-for="group_desc"
+                                   class="form-control"
+                                   id="group-desc"
+                                   maxlength="300"
+                                   placeholder="Enter group description..." />
+                            <span asp-validation-for="group_desc" class="text-danger small"></span>
+                            <div id="group-desc-unique" class="text-danger small mt-1" style="display:none"></div>
+                        </div>
+
+                        <!-- Actions -->
+                        <hr class="my-4" />
+                        <div class="d-flex justify-content-end gap-2">
+                            <a asp-action="Index" class="btn btn-secondary btn-list px-4">List</a>
+                            <button type="submit" class="btn btn-primary btn-submit px-4" id="submit-btn">Submit</button>
+                        </div>
+                    </form>
                 </div>
             </div>
         </div>
-        <div class="d-flex gap-2">
-            <button type="submit" class="btn btn-submit" id="submit-btn">Submit</button>
-            <a asp-action="Index" class="btn btn-list">List</a>
-        </div>
-    </form>
+    </div>
 </div>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <script>
-        (function(){
+        (function () {
 
             var maxLength = 300;
             var $commentBox = $('#group-desc');
@@ -45,8 +101,8 @@
             var nameMsg = document.getElementById('group-desc-unique');
             var form = document.getElementById('group-form');
 
-            function setValidity(unique, text){
-                if(unique){
+            function setValidity(unique, text) {
+                if (unique) {
                     nameMsg.style.display = 'none';
                     nameMsg.textContent = '';
                 } else {
@@ -56,31 +112,31 @@
                 updateSubmitButton();
             }
 
-            function updateSubmitButton(){
+            function updateSubmitButton() {
                 var nameValid = nameMsg.style.display === 'none' || nameMsg.style.display === '';
                 submitBtn.disabled = !nameValid;
             }
 
-            async function checkName(){
+            async function checkName() {
                 var name = (nameInput.value || '').trim();
-                if(!name){
+                if (!name) {
                     setValidity(false, 'Group Desc is required');
                     return;
                 }
                 try {
                     var url = '@Url.Action("CheckNameUnique", "GroupMaster")' + '?name=' + encodeURIComponent(name);
                     var resp = await fetch(url, { credentials: 'same-origin' });
-                    if(!resp.ok){ setValidity(false, 'Validation failed'); return; }
+                    if (!resp.ok) { setValidity(false, 'Validation failed'); return; }
                     var data = await resp.json();
                     setValidity(!!data.unique, data.message);
-                } catch(e){
+                } catch (e) {
                     setValidity(false, 'Validation error');
                 }
             }
 
             nameInput.addEventListener('blur', checkName);
-            form.addEventListener('submit', function(e){
-                if(submitBtn.disabled){ e.preventDefault(); }
+            form.addEventListener('submit', function (e) {
+                if (submitBtn.disabled) { e.preventDefault(); }
             });
         })();
     </script>

@@ -199,25 +199,28 @@
                     title: "Frequency",
                     field: "freq_no",
                     headerFilter: "input",
-                    width: 100
+                    width: 180,
+                    formatter: function (cell) {
+                        var row = cell.getRow().getData();
+                        var num = row.freq_no ?? "";
+                        var unit = row.freq_desc ?? "";
+                        return `${num} ${unit}`.trim();
+                    },
+                    headerFilterFunc: function (headerValue, rowValue, rowData) {
+                        var combined = `${rowData.freq_no ?? ""} ${rowData.freq_desc ?? ""}`.toLowerCase();
+                        return combined.includes(headerValue.toLowerCase());
+                    }
                 },
 
                 {
-                    title: "Frequency Unit",
-                    field: "freq_desc",
-                    headerFilter: "input",
-                    width: 120
-                },
-
-                {
-                    title: "Calibration Done On",
+                    title: "Calib. Done On",
                     field: "calib_donedt",
                     formatter: formatDate,
                     width: 150
                 },
 
                 {
-                    title: "Calibration Due On",
+                    title: "Calib. Due On",
                     field: "calib_duedt",
                     formatter: formatDate,
                     width: 150

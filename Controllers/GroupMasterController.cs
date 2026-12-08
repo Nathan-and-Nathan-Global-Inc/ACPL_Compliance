@@ -6,7 +6,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using SupermarketRepository;
 
-namespace calibpro.Controllers
+namespace compliance.Controllers
 {
     public class GroupMasterController : Controller
     {

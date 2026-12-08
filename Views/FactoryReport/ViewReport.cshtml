@@ -1,15 +1,15 @@
 ﻿@model Class_factory_act_report
 
 @{
-    ViewData["Title"] = "Index";
+    ViewData["Title"] = "Factory Act Report";
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
+
 <link href="~/lib/Content/plugins/datatables-buttons/css/buttons.bootstrap4.min.css" rel="stylesheet" />
 <script src="~/lib/Content/dist/DataTables/jquery.dataTables.js"></script>
 <script src="~/lib/Content/dist/DataTables/dataTables.bootstrap4.js"></script>
 <script src="~/lib/Content/plugins/datatables-buttons/js/dataTables.buttons.min.js"></script>
 <script src="~/lib/Content/plugins/datatables-buttons/js/buttons.bootstrap4.min.js"></script>
-
 <script src="~/lib/Content/plugins/datatables-buttons/js/buttons.html5.min.js"></script>
 <script src="~/lib/Content/plugins/datatables-buttons/js/buttons.print.min.js"></script>
 
@@ -20,88 +20,157 @@
 <script src="~/lib/Content/plugins/select2/js/select2.full.min.js"></script>
 <script src="~/lib/Content/plugins/daterangepicker/daterangepicker.js"></script>
 
+<style>
+    .report-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+        background-color: #ffffff;
+    }
 
-<div class="row mb-2">
-    <div class="col-sm-6">
-        <h3 class="m-0">
-            Factory Act Report
-        </h3>
-    </div><!-- /.col -->
-</div><!-- /.row -->
+    .report-header {
+        background-color: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 0.9rem 1.25rem;
+        border-top-left-radius: 10px;
+        border-top-right-radius: 10px;
+    }
 
-<div class="col-md-12">
-    <div id="accordion">
+    .filter-toggle-btn {
+        color: #1e293b;
+        font-weight: 600;
+        font-size: 0.95rem;
+        text-decoration: none;
+        padding: 0;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+        .filter-toggle-btn:hover {
+            color: #0d6efd;
+        }
+
+    .mandatory-filter-label {
+        color: #15803d;
+        font-weight: 600;
+        font-size: 0.85rem;
+    }
+
+    .filter-label {
+        color: #334155;
+        font-weight: 600;
+        font-size: 0.85rem;
+    }
+
+    .report-result-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+        background-color: #ffffff;
+        overflow: auto;
+        height: 700px;
+    }
+
+    .report-result-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+        background-color: #ffffff;
+        overflow: auto;
+        max-height: 700px;
+    }
+
+        .report-result-card table {
+            border-collapse: separate;
+            border-spacing: 0;
+            width: 100%;
+        }
+
+        .report-result-card thead th {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background-color: #f8fafc;
+            color: #1e293b;
+            border-bottom: 2px solid #cbd5e1;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+        }
+</style>
+
+<div class="container-fluid py-3">
+    <!-- Page Title -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h4 class="mb-0 fw-bold text-dark">Factory Act Report</h4>
+            <small class="text-muted">Filter and export factory act compliance records by financial year and status</small>
+        </div>
+    </div>
+
+    <!-- Filter Card -->
+    <div id="accordion" class="mb-3">
         <form asp-controller="FactoryReport"
               asp-action="DownloadFilteredReport"
               method="post"
               id="summaryForm">
-            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-            <div class="card card-secondary">
-                <div class="card-header">
-                    <div class="row">
-                        <div class="col-sm-12">
-                            <h4 class="card-title w-100">
-                                <button class="btn btn-link text-blue"
-                                        type="button"
-                                        data-bs-toggle="collapse"
-                                        data-bs-target="#collapseOne">
-                                    Filter (click to open/close)
-                                </button>
-                            </h4>
-                        </div>
-                    </div>
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
+
+            <div class="card report-card">
+                <div class="report-header d-flex justify-content-between align-items-center">
+                    <button class="btn btn-link filter-toggle-btn w-100 text-start"
+                            type="button"
+                            data-bs-toggle="collapse"
+                            data-bs-target="#collapseOne"
+                            aria-expanded="true">
+                        <span>Filter Options</span>
+                        <small class="text-muted fw-normal">(Click to open / close)</small>
+                    </button>
                 </div>
-                <div id="collapseOne" class="collapse" data-parent="#accordion">
-                    <div class="card-body">
-                        <div class="row">
-                            <div class="col-2">
-                                <div class="form-group" style="color:forestgreen">
-                                    <label asp-for="plan_year" class="control-label">
-                                        <i class="fas fa-check"></i> FY
-                                    </label>
 
-                                    <select asp-for="plan_year"
-                                            class="form-control"
-                                            asp-items="ViewBag.Years">
-                                    </select>
+                <div id="collapseOne" class="collapse show" data-parent="#accordion">
+                    <div class="card-body p-3">
+                        <div class="row g-3 align-items-end">
+                            <div class="col-md-2 col-sm-6">
+                                <label asp-for="plan_year" class="form-label mandatory-filter-label mb-1">
+                                    <i class="fas fa-check me-1"></i>Financial Year
+                                </label>
+                                <select asp-for="plan_year"
+                                        class="form-select myselect"
+                                        asp-items="ViewBag.Years">
+                                </select>
+                                <span asp-validation-for="plan_year" class="text-danger small"></span>
+                            </div>
 
-                                    <span asp-validation-for="plan_year" class="text-danger"></span>
-                                </div>
+                            <div class="col-md-3 col-sm-6 d-none">
+                                <label asp-for="group_slno" class="form-label filter-label mb-1">Act Groups</label>
+                                <select asp-for="group_slno"
+                                        class="form-select myselect"
+                                        id="group_slno"
+                                        asp-items="@(new SelectList(@ViewBag.groups, "id", "group_desc"))">
+                                    <option value="0">Select</option>
+                                </select>
+                                <span asp-validation-for="group_slno" class="text-danger small"></span>
                             </div>
-                            <div class="col-2 d-none">
-                                <div class="form-group">
-                                    <label asp-for="group_slno" class="control-label">Group</label>
-                                    <select asp-for="group_slno" class="form-select myselect" id="group_slno"
-                                            asp-items="@(new SelectList(@ViewBag.groups, "id", "group_desc"))">
-                                        <option value="0">Select</option>
-                                        </select>
-                                    <span asp-validation-for="group_slno" class="text-danger"></span>
-                                </div>
-                            </div>
-                            <div class="col-3" >
-                                <label asp-for="status" class="control-label">Status</label>
+
+                            <div class="col-md-3 col-sm-6">
+                                <label asp-for="status" class="form-label filter-label mb-1">Status</label>
                                 <select asp-for="status" class="form-select myselect" id="status">
                                     <option value="0">Select</option>
                                     <option value="Pending">Pending</option>
                                     <option value="Inprogress">Inprogress</option>
                                     <option value="Completed">Completed</option>
                                 </select>
-                                <span asp-validation-for="status" class="text-danger"></span>
+                                <span asp-validation-for="status" class="text-danger small"></span>
                             </div>
 
-                            <div class="col-4">
-                                <br />
-                                <button type="button" id="btnView" class="btn btn-primary">
-                                    View
-                                </button>
-
-                                <button type="button"
-                                        id="btnDownload"
-                                        class="btn btn-primary">
-                                    Download
-                                </button>
-
-                                <input type="button" id="btnClear" value="Clear Filter" class="btn btn-secondary" />
+                            <div class="col-md-4 col-sm-6">
+                                <label class="form-label d-block mb-1 invisible"> </label>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <button type="button" id="btnView" class="btn btn-primary px-3">View</button>
+                                    <button type="button" id="btnDownload" class="btn btn-success px-3">Download</button>
+                                    <button type="button" id="btnClear" class="btn btn-secondary px-3">Clear Filter</button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -109,18 +178,21 @@
             </div>
         </form>
     </div>
+
+    <!-- Report Result Table Card -->
+    <div id="reportResult" class="content tableFixHead card report-result-card">
+        <partial name="DisplayFactoryActReport"
+                 model="@(ViewBag.indexdata as IEnumerable<Class_factory_act_report>
+                                                    ?? Enumerable.Empty<Class_factory_act_report>())" />
+    </div>
 </div>
-
-<div id="reportResult" class="content tableFixHead card" style="overflow:auto;height:700px">
-    <partial name="DisplayFactoryActReport"
-             model="@(ViewBag.indexdata as IEnumerable<Class_factory_act_report>
-                               ?? Enumerable.Empty<Class_factory_act_report>())" />
-</div>
-
-
 
 <script type="text/javascript">
-       $(document).ready(function () {
+    $(document).ready(function () {
+
+        if ($.fn.select2) {
+            $('.myselect').select2({ theme: "bootstrap-5", width: '100%' });
+        }
 
         $('#btnClear').on('click', function () {
             window.location.href = '@Url.Action("ViewReport", "FactoryReport")';

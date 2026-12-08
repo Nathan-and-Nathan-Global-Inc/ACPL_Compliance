@@ -1,79 +1,170 @@
-﻿@using calibpro.Controllers
+﻿@using compliance.Controllers
 @model LegalActReportResult
 
 @{
     ViewData["Title"] = "Legal Act Report";
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
+
 <link href="~/lib/Content/plugins/select2/css/select2.min.css" rel="stylesheet" type="text/css" />
 <link href="~/lib/Content/plugins/select2-bootstrap4-theme/select2-bootstrap4.css" rel="stylesheet" />
 <script src="~/lib/Content/plugins/select2/js/select2.full.min.js"></script>
 
-<div class="row mb-2">
-    <div class="col-sm-6">
-        <h3 class="m-0">Legal Act Report</h3>
-    </div>
-</div>
+<style>
+    .report-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+        background-color: #ffffff;
+    }
 
-<div class="col-md-12">
-    <div id="accordion">
+    .report-header {
+        background-color: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 0.9rem 1.25rem;
+        border-top-left-radius: 10px;
+        border-top-right-radius: 10px;
+    }
+
+    .filter-toggle-btn {
+        color: #1e293b;
+        font-weight: 600;
+        font-size: 0.95rem;
+        text-decoration: none;
+        padding: 0;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+        .filter-toggle-btn:hover {
+            color: #0d6efd;
+        }
+
+    .mandatory-filter-label {
+        color: #15803d;
+        font-weight: 600;
+        font-size: 0.85rem;
+    }
+
+    .filter-label {
+        color: #334155;
+        font-weight: 600;
+        font-size: 0.85rem;
+    }
+
+    .report-result-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+        background-color: #ffffff;
+        overflow: auto;
+        height: 700px;
+    }
+
+    .report-result-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+        background-color: #ffffff;
+        overflow: auto;
+        max-height: 700px;
+    }
+
+        .report-result-card table {
+            border-collapse: separate;
+            border-spacing: 0;
+            width: 100%;
+        }
+
+        .report-result-card thead th {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background-color: #f8fafc;
+            color: #1e293b;
+            border-bottom: 2px solid #cbd5e1;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+        }
+
+    .select2-container .select2-selection--single {
+        height: 38px;
+        display: flex;
+        align-items: center;
+    }
+
+    .select2-container--bootstrap-5 .select2-selection--single .select2-selection__rendered {
+        line-height: normal;
+    }
+</style>
+
+<div class="container-fluid py-3">
+    <!-- Page Title -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h4 class="mb-0 fw-bold text-dark">Legal Act Report</h4>
+            <small class="text-muted">Filter and export legal act compliance records by financial year, group, and status</small>
+        </div>
+    </div>
+
+    <!-- Filter Card -->
+    <div id="accordion" class="mb-3">
         <form asp-controller="LegalActReport" asp-action="Download" method="post" id="reportForm">
-            <div class="card card-secondary">
-                <div class="card-header">
-                    <h4 class="card-title w-100">
-                        <button class="btn btn-link text-blue" type="button"
-                                data-bs-toggle="collapse" data-bs-target="#collapseOne">
-                            Filter (click to open/close)
-                        </button>
-                    </h4>
+            @Html.AntiForgeryToken()
+            <div class="card report-card">
+                <div class="report-header d-flex justify-content-between align-items-center">
+                    <button class="btn btn-link filter-toggle-btn w-100 text-start"
+                            type="button"
+                            data-bs-toggle="collapse"
+                            data-bs-target="#collapseOne"
+                            aria-expanded="true">
+                        <span>Filter Options</span>
+                        <small class="text-muted fw-normal">(Click to open / close)</small>
+                    </button>
                 </div>
 
                 <div id="collapseOne" class="collapse show" data-parent="#accordion">
-                    <div class="card-body">
-                        <div class="row">
-
-                            <div class="col-2">
-                                <div class="form-group" style="color:forestgreen">
-                                    <label for="fin_year" class="control-label">
-                                        <i class="fas fa-check"></i> Financial Year
-                                    </label>
-                                    <select id="fin_year" name="fin_year" class="form-select myselect">
-                                        @foreach (var fy in (List<string>)ViewBag.FinYears)
-                                        {
-                                            <option value="@fy" selected="@(fy == (string)ViewBag.SelectedFinYear)">@fy</option>
-                                        }
-                                    </select>
-                                </div>
+                    <div class="card-body p-3">
+                        <div class="row g-3 align-items-end">
+                            <div class="col-md-2 col-sm-6">
+                                <label for="fin_year" class="form-label mandatory-filter-label mb-1">
+                                    <i class="fas fa-check me-1"></i>Financial Year
+                                </label>
+                                <select id="fin_year" name="fin_year" class="form-select myselect">
+                                    @foreach (var fy in (List<string>)ViewBag.FinYears)
+                                    {
+                                        <option value="@fy" selected="@(fy == (string)ViewBag.SelectedFinYear)">@fy</option>
+                                    }
+                                </select>
                             </div>
 
-                            <div class="col-3">
-                                <div class="form-group">
-                                    <label for="group_slno" class="control-label">Group</label>
-                                    <select id="group_slno" name="group_slno" class="form-select myselect">
-                                        <option value="0">Select</option>
-                                        @foreach (var g in (IEnumerable<Class_group_master>)ViewBag.groups)
-                                        {
-                                            <option value="@g.id">@g.group_desc</option>
-                                        }
-                                    </select>
-                                </div>
+                            <div class="col-md-3 col-sm-6">
+                                <label for="group_slno" class="form-label filter-label mb-1">Act Groups</label>
+                                <select id="group_slno" name="group_slno" class="form-select myselect">
+                                    <option value="0">Select..</option>
+                                    @foreach (var g in (IEnumerable<Class_group_master>)ViewBag.groups)
+                                    {
+                                        <option value="@g.id">@g.group_desc</option>
+                                    }
+                                </select>
                             </div>
 
-                            <div class="col-3">
-                                <label for="status" class="control-label">Status</label>
+                            <div class="col-md-3 col-sm-6">
+                                <label for="status" class="form-label filter-label mb-1">Status</label>
                                 <select id="status" name="status" class="form-select myselect">
-                                    <option value="0">Select</option>
+                                    <option value="0">Select..</option>
                                     <option value="Pending">Pending</option>
                                     <option value="InProgress">InProgress</option>
                                     <option value="Completed">Completed</option>
                                 </select>
                             </div>
-
-                            <div class="col-4">
-                                <br />
-                                <button type="button" id="btnView" class="btn btn-primary">View</button>
-                                <button type="button" id="btnDownload" class="btn btn-primary">Download</button>
-                                <button type="button" id="btnClear" class="btn btn-secondary">Clear Filter</button>
+                            <div class="col-md-4 col-sm-6">
+                                <label class="form-label d-block mb-1 invisible"> </label>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <button type="button" id="btnView" class="btn btn-primary px-3">View</button>
+                                    <button type="button" id="btnDownload" class="btn btn-success px-3">Download</button>
+                                    <button type="button" id="btnClear" class="btn btn-secondary px-3">Clear Filter</button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -81,10 +172,11 @@
             </div>
         </form>
     </div>
-</div>
 
-<div id="reportResult" class="content tableFixHead card" style="overflow:auto;height:700px">
-    <partial name="DisplayLegalActReport" model="Model" />
+    <!-- Report Result Table Card -->
+    <div id="reportResult" class="content tableFixHead card report-result-card">
+        <partial name="DisplayLegalActReport" model="Model" />
+    </div>
 </div>
 
 <script type="text/javascript">
@@ -102,7 +194,7 @@
             $.ajax({
                 type: 'POST',
                 url: '@Url.Action("Report", "LegalActReport")',
-                data: $('#reportForm').serialize(),   // includes the anti-forgery token
+                data: $('#reportForm').serialize(),
                 success: function (response) {
                     $('#reportResult').html(response);
 

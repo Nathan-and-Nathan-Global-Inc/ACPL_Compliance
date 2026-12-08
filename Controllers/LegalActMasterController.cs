@@ -7,7 +7,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 
-namespace calibpro.Controllers
+namespace compliance.Controllers
 {
     public class LegalActMasterController : Controller
     {

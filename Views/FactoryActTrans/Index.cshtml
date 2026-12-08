@@ -59,32 +59,29 @@
             paginationSizeSelector: [10, 25, 50, 100],
 
             columns: [
-                    // Index.cshtml  -  Tabulator columns: add this block right after the EDIT column
-    // (so each row shows Edit | Download | ... | Delete). Shown for every row, Draft or Submitted.
+                // DOWNLOAD REPORT
+                {
+                    title: "",
+                    field: "fact_act_hdr_slno",
+                    width: 60,
+                    hozAlign: "center",
+                    headerSort: false,
 
-                    // DOWNLOAD REPORT
-                    {
-                        title: "",
-                        field: "fact_act_hdr_slno",
-                        width: 60,
-                        hozAlign: "center",
-                        headerSort: false,
+                    formatter: function (cell) {
 
-                        formatter: function (cell) {
+                        var id = cell.getValue();
 
-                            var id = cell.getValue();
+                        var downloadUrl =
+                            '@Url.Action("DownloadReport", "FactoryActTrans")'
+                            + '?sl=' + id;
 
-                            var downloadUrl =
-                                '@Url.Action("DownloadReport", "FactoryActTrans")'
-                                + '?sl=' + id;
-
-                            return '<a href="' + downloadUrl +
-                                '" class="btn btn-link p-0" title="Download Report">' +
-                                '<i class="bi bi-download" ' +
-                                'style="font-size:1.1rem"></i>' +
-                                '</a>';
-                        }
-                    },
+                        return '<a href="' + downloadUrl +
+                            '" class="btn btn-link p-0" title="Download Report">' +
+                            '<i class="bi bi-download" ' +
+                            'style="font-size:1.1rem"></i>' +
+                            '</a>';
+                    }
+                },
 
                 // EDIT
                 {
@@ -109,7 +106,6 @@
                             '</a>';
                     }
                 },
-
 
                 // ID (HIDDEN)
                 {
@@ -192,44 +188,91 @@
                     }
                 },
 
-                // DELETE
+                // DELETE (Draft / non-'Y' only)
                 {
                     title: "",
-                    field: "fact_act_hdr_slno",
+                    field: "delete",
                     width: 60,
                     hozAlign: "center",
                     headerSort: false,
-
-                    formatter: function (cell) {
-
-                        var rowData = cell.getRow().getData();
-
-                        // Hide Delete button for submitted records
-                        if (rowData.submit_status === "Y") {
-                            return "";
-                        }
-
-                        var id = cell.getValue();
-
-                        var deleteUrl =
-                            '@Url.Action("Delete", "FactoryActTrans")'
-                            + '?sl=' + id;
-
-                        return '<a href="' + deleteUrl +
-                            '" class="btn btn-link text-danger p-0" ' +
-                            'title="Delete">' +
-                            '<i class="bi bi-trash-fill delete-icon" ' +
-                            'style="font-size:1.1rem"></i>' +
-                            '</a>';
-                    }
+                    formatter: deleteIconFormatter,
+                    cellClick: handleDeleteClick
                 }
-
             ]
         });
 
     })();
 
-        function checkExistingFinancialYear() {
+    // Delete icon (hidden when submit_status === "Y")
+    function deleteIconFormatter(cell) {
+        var rowData = cell.getRow().getData();
+        if (rowData.submit_status === "Y") {
+            return "";
+        }
+
+        return '<i class="bi bi-trash-fill delete-icon text-danger" ' +
+               'style="font-size:1.1rem; cursor:pointer" title="Delete"></i>';
+    }
+
+    // Delete record
+    function handleDeleteClick(e, cell) {
+        var rowData = cell.getRow().getData();
+        if (rowData.submit_status === "Y") {
+            return;
+        }
+
+        var id = rowData.fact_act_hdr_slno || rowData.slno;
+
+        Swal.fire({
+            title: "Are you sure?",
+            text: "This record will be deleted.",
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonColor: "#3085d6",
+            cancelButtonColor: "#d33",
+            confirmButtonText: "Yes, Delete"
+        }).then((result) => {
+
+            if (result.isConfirmed) {
+
+                $.ajax({
+                    url: '@Url.Action("Delete", "FactoryActTrans")',
+                    type: "POST",
+                    data: {
+                        id: id,
+                        __RequestVerificationToken:
+                            $('input[name="__RequestVerificationToken"]').val()
+                    },
+                    success: function (response) {
+
+                        if (response && response.success) {
+
+                            cell.getRow().delete();
+                            showDeleteAlert();
+
+                        }
+                        else {
+                            Swal.fire({
+                                title: "Error",
+                                text: response.message || "Unable to delete the record.",
+                                icon: "error"
+                            });
+                        }
+                    },
+                    error: function () {
+
+                        Swal.fire({
+                            title: "Error",
+                            text: "Something went wrong while deleting the record.",
+                            icon: "error"
+                        });
+                    }
+                });
+            }
+        });
+    }
+
+    function checkExistingFinancialYear() {
 
         $.ajax({
             url: '@Url.Action("AddNew", "FactoryActTrans")',

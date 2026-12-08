@@ -1,107 +1,199 @@
-@model Class_certi_comp_tracker
+﻿@model Class_certi_comp_tracker
 
 @{
     ViewData["Title"] = "Create Certificate Compliance Tracker";
 }
 
-<div class="container mt-3">
-    <h2>Create Certificate Compliance Tracker</h2>
-    <hr />
-    <form asp-action="Create" method="post" id="group-form">
-        <div class="row">
-            <div class="col-md-4">
-                <div class="mb-3">
-                    <label asp-for="equipment" class="form-label mandatory">Equipment <span id="EquipCharCount">(0/100 chars allowed)</span></label>
-                    <input asp-for="equipment" class="form-control" id="equipment" maxlength="100" />
-                    <span asp-validation-for="equipment" class="text-danger"></span>
-                </div>
-                <div class="mb-3">
-                    <label asp-for="certificate_no" class="form-label mandatory">Certificate No. <span id="certCharCount">(0/100 chars allowed)</span></label>
-                    <input asp-for="certificate_no" class="form-control" id="certificate_no" maxlength="100" />
-                    <span asp-validation-for="certificate_no" class="text-danger"></span>
-                </div>
-                <div class="mb-3">
-                    <label asp-for="agency" class="form-label mandatory">Agency <span id="AgencyCharCount">(0/100 chars allowed)</span></label>
-                    <input asp-for="agency" class="form-control" id="agency" maxlength="100"/>
-                    <span asp-validation-for="agency" class="text-danger"></span>
-                </div>
-            <div class="mb-3">
-                <label asp-for="remarks" class="form-label">
-                    Remarks
-                </label>
-                <textarea asp-for="remarks"
-                          class="form-control"
-                          id="remarks"
-                          maxlength="250"
-                          rows="3"></textarea>
-                <span asp-validation-for="remarks" class="text-danger"></span>
-            </div>
-        </div>
-            <div class="col-md-2">
-                <!-- Frequency and Frequency Number in same line -->
-                <div class="mb-3">
-                    <label class="form-label mandatory">Frequency</label>
+<style>
+    .tracker-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+        background-color: #ffffff;
+    }
 
-                    <div class="d-flex gap-2">
-                        <div style="width: 50%;">
-                            <select asp-for="freq_desc"
-                                    class="form-control myselect"
-                                    id="freq_desc"
-                                    required>
-                                <option value="">Select</option>
-                                <option value="Days">Days</option>
-                                <option value="Weeks">Weeks</option>
-                                <option value="Months">Months</option>
-                                <option value="Years">Years</option>
-                            </select>
-                            <span asp-validation-for="freq_desc" class="text-danger"></span>
-                        </div>
+    .tracker-header {
+        background-color: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 1rem 1.5rem;
+        border-top-left-radius: 10px;
+        border-top-right-radius: 10px;
+    }
 
-                        <div style="width: 50%;">
-                            <input asp-for="freq_no"
-                                   type="number"
-                                   class="form-control"
-                                   id="freq_no"
-                                   min="1"
-                                   step="1"
-                                   required />
-                            <span asp-validation-for="freq_no" class="text-danger"></span>
-                        </div>
+    .section-title {
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: #1e293b;
+        border-bottom: 2px solid #e2e8f0;
+        padding-bottom: 0.5rem;
+        margin-bottom: 1.25rem;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+    }
+
+    .char-counter {
+        font-size: 0.78rem;
+        font-weight: 400;
+        color: #64748b;
+    }
+
+    .schedule-box {
+        background-color: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 1.25rem;
+        height: 100%;
+    }
+
+    .readonly-date {
+        background-color: #e9ecef !important;
+        font-weight: 600;
+        color: #0f172a;
+        cursor: not-allowed;
+    }
+</style>
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <div class="card tracker-card">
+                <!-- Card Header -->
+                <div class="tracker-header d-flex justify-content-between align-items-center">
+                    <div>
+                        <h4 class="mb-0 fw-bold text-dark">Create Certificate Compliance Tracker</h4>
+                        <small class="text-muted">Enter equipment details and calibration schedule</small>
                     </div>
                 </div>
 
-                <!-- Keep your existing date fields here -->
-                <div class="mb-3">
-                    <label asp-for="calib_donedt" class="form-label mandatory">
-                        Calibration Done on
-                    </label>
-                    <input asp-for="calib_donedt"
-                           type="date"
-                           class="form-control"
-                           id="calib_donedt"
-                           max="@DateTime.Today.ToString("yyyy-MM-dd")"
-                           required />
-                    <span asp-validation-for="calib_donedt" class="text-danger"></span>
-                </div>
+                <!-- Card Body -->
+                <div class="card-body p-4">
+                    <form asp-action="Create" method="post" id="group-form">
+                        <div class="row g-4">
+                            <!-- Left Column: Equipment & Certificate Details -->
+                            <div class="col-md-7">
+                                <div class="section-title">Equipment & Certificate Details</div>
 
-                <div class="mb-3">
-                    <label asp-for="calib_duedt" class="form-label mandatory">
-                        Calibration Due on
-                    </label>
-                    <input asp-for="calib_duedt"
-                           type="date"
-                           class="form-control"
-                           id="calib_duedt"
-                           readonly />
-                    <span asp-validation-for="calib_duedt" class="text-danger"></span>
+                                <div class="mb-3">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <label asp-for="equipment" class="form-label mandatory mb-0 fw-semibold">Equipment</label>
+                                        <span id="EquipCharCount" class="char-counter">(0/100 chars allowed)</span>
+                                    </div>
+                                    <input asp-for="equipment" class="form-control" id="equipment" maxlength="100" placeholder="Enter equipment name" />
+                                    <span asp-validation-for="equipment" class="text-danger small"></span>
+                                </div>
+
+                                <div class="row g-3 mb-3">
+                                    <div class="col-sm-6">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <label asp-for="certificate_no" class="form-label mandatory mb-0 fw-semibold">Certificate No.</label>
+                                            <span id="certCharCount" class="char-counter">(0/100)</span>
+                                        </div>
+                                        <input asp-for="certificate_no" class="form-control" id="certificate_no" maxlength="100" placeholder="e.g., CERT-2026-001" />
+                                        <span asp-validation-for="certificate_no" class="text-danger small"></span>
+                                    </div>
+
+                                    <div class="col-sm-6">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <label asp-for="agency" class="form-label mandatory mb-0 fw-semibold">Agency</label>
+                                            <span id="AgencyCharCount" class="char-counter">(0/100)</span>
+                                        </div>
+                                        <input asp-for="agency" class="form-control" id="agency" maxlength="100" placeholder="Enter calibration agency" />
+                                        <span asp-validation-for="agency" class="text-danger small"></span>
+                                    </div>
+                                </div>
+
+                                <div class="mb-0">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <label asp-for="remarks" class="form-label mb-0 fw-semibold">Remarks</label>
+                                        <span id="remarksCharCount" class="char-counter">(0/250 chars allowed)</span>
+                                    </div>
+                                    <textarea asp-for="remarks"
+                                              class="form-control"
+                                              id="remarks"
+                                              maxlength="250"
+                                              rows="3"
+                                              placeholder="Optional notes or observations..."></textarea>
+                                    <span asp-validation-for="remarks" class="text-danger small"></span>
+                                </div>
+                            </div>
+
+                            <!-- Right Column: Calibration Schedule -->
+                            <div class="col-md-5">
+                                <div class="schedule-box">
+                                    <div class="section-title">Calibration Schedule</div>
+
+                                    <!-- Frequency (Number + Unit side-by-side cleanly) -->
+                                    <div class="mb-3">
+                                        <label class="form-label mandatory fw-semibold">Frequency</label>
+                                        <div class="row g-2">
+                                            <div class="col-5">
+                                                <input asp-for="freq_no"
+                                                       type="number"
+                                                       class="form-control"
+                                                       id="freq_no"
+                                                       min="1"
+                                                       step="1"
+                                                       placeholder="e.g., 6"
+                                                       required />
+                                                <span asp-validation-for="freq_no" class="text-danger small"></span>
+                                            </div>
+                                            <div class="col-7">
+                                                <select asp-for="freq_desc"
+                                                        class="form-select myselect w-100"
+                                                        id="freq_desc"
+                                                        required>
+                                                    <option value="">Select Unit</option>
+                                                    <option value="Days">Days</option>
+                                                    <option value="Weeks">Weeks</option>
+                                                    <option value="Months">Months</option>
+                                                    <option value="Years">Years</option>
+                                                </select>
+                                                <span asp-validation-for="freq_desc" class="text-danger small"></span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Calibration Done Date -->
+                                    <div class="mb-3">
+                                        <label asp-for="calib_donedt" class="form-label mandatory fw-semibold">
+                                            Calibration Done On
+                                        </label>
+                                        <input asp-for="calib_donedt"
+                                               type="date"
+                                               class="form-control"
+                                               id="calib_donedt"
+                                               max="@DateTime.Today.ToString("yyyy-MM-dd")"
+                                               required />
+                                        <span asp-validation-for="calib_donedt" class="text-danger small"></span>
+                                    </div>
+
+                                    <!-- Calibration Due Date -->
+                                    <div class="mb-0">
+                                        <label asp-for="calib_duedt" class="form-label mandatory fw-semibold">
+                                            Calibration Due On <small class="text-muted fw-normal">(Auto-calculated)</small>
+                                        </label>
+                                        <input asp-for="calib_duedt"
+                                               type="date"
+                                               class="form-control readonly-date"
+                                               id="calib_duedt"
+                                               readonly />
+                                        <span asp-validation-for="calib_duedt" class="text-danger small"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Form Footer / Action Buttons -->
+                        <hr class="my-4" />
+                        <div class="d-flex justify-content-end gap-2">
+                            <a asp-action="Index" class="btn btn-list">List</a>
+                            <button type="submit" class="btn btn-submit" id="submit-btn">Submit</button>
+                        </div>
+                    </form>
                 </div>
             </div>
         </div>
-        <div class="d-flex gap-2">
-            <button type="submit" class="btn btn-submit" id="submit-btn">Submit</button>
-            <a asp-action="Index" class="btn btn-list">List</a>
-        </div>
-    </form>
+    </div>
 </div>
 
 @section Scripts {
@@ -109,80 +201,62 @@
 
     <script>
         $(document).ready(function () {
-             $('.myselect').select2({
-            theme: "bootstrap-5",
-            width: $(this).data('width') ? $(this).data('width') : $(this).hasClass('w-100') ? '100%' : 'style',
-            placeholder: $(this).data('placeholder'),
-        });
+            $('.myselect').select2({
+                theme: "bootstrap-5",
+                width: '100%',
+                placeholder: "Select Unit"
+            });
 
-            // Activity Description - 500 characters
-            function updateCharCount(inputId, countId, maxLength) {
+            function updateCharCount(inputId, countId, maxLength, compact) {
                 const value = $('#' + inputId).val() || '';
-                $('#' + countId).text(
-                    '(' + value.length + '/' + maxLength + ' chars allowed)'
-                );
+                const text = compact
+                    ? '(' + value.length + '/' + maxLength + ')'
+                    : '(' + value.length + '/' + maxLength + ' chars allowed)';
+                $('#' + countId).text(text);
             }
 
-            // Activity Description
             $('#equipment').on('input', function () {
-                updateCharCount(
-                    'equipment',
-                    'EquipCharCount',
-                    100
-                );
+                updateCharCount('equipment', 'EquipCharCount', 100, false);
             });
 
-            // Name of the Act/Law/Rules
             $('#certificate_no').on('input', function () {
-                updateCharCount(
-                    'certificate_no',
-                    'certCharCount',
-                    100
-                );
+                updateCharCount('certificate_no', 'certCharCount', 100, true);
             });
 
-            // Amendment / Version / Date / Year of Release
             $('#agency').on('input', function () {
-                updateCharCount(
-                    'agency',
-                    'AgencyCharCount',
-                    100
-                );
+                updateCharCount('agency', 'AgencyCharCount', 100, true);
             });
 
+            $('#remarks').on('input', function () {
+                updateCharCount('remarks', 'remarksCharCount', 250, false);
+            });
 
             // Initialize all character counts on page load
-            updateCharCount('equipment', 'EquipCharCount', 100);
-            updateCharCount('certificate_no', 'certCharCount', 100);
-            updateCharCount('agency', 'AgencyCharCount', 100);
-
+            updateCharCount('equipment', 'EquipCharCount', 100, false);
+            updateCharCount('certificate_no', 'certCharCount', 100, true);
+            updateCharCount('agency', 'AgencyCharCount', 100, true);
+            updateCharCount('remarks', 'remarksCharCount', 250, false);
         });
 
-                // Calculate Calibration Due Date
+        // Calculate Calibration Due Date
         function calculateDueDate() {
-
             var doneDate = $('#calib_donedt').val();
             var freqNo = parseInt($('#freq_no').val());
             var freqDesc = $('#freq_desc').val();
 
-            // Clear due date if required values are missing
             if (!doneDate || !freqNo || freqNo <= 0 || !freqDesc) {
                 $('#calib_duedt').val('');
                 return;
             }
 
-            // Parse date in local time
             var parts = doneDate.split('-');
-
             var year = parseInt(parts[0]);
             var month = parseInt(parts[1]) - 1;
             var day = parseInt(parts[2]);
 
             var dueDate = new Date(year, month, day);
 
-            // Calculate based on selected frequency
             switch (freqDesc) {
-
                 case "Days":
                     dueDate.setDate(dueDate.getDate() + freqNo);
                     break;
@@ -192,49 +266,21 @@
                     break;
 
                 case "Months":
-
                     var targetMonth = dueDate.getMonth() + freqNo;
-                    var targetYear = dueDate.getFullYear() +
-                                     Math.floor(targetMonth / 12);
-
+                    var targetYear = dueDate.getFullYear() + Math.floor(targetMonth / 12);
                     targetMonth = targetMonth % 12;
 
-                    // Handle month-end dates correctly
-                    var lastDay = new Date(
-                        targetYear,
-                        targetMonth + 1,
-                        0
-                    ).getDate();
-
-                    dueDate = new Date(
-                        targetYear,
-                        targetMonth,
-                        Math.min(day, lastDay)
-                    );
-
+                    var lastDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+                    dueDate = new Date(targetYear, targetMonth, Math.min(day, lastDay));
                     break;
 
                 case "Years":
-
                     var targetYear = dueDate.getFullYear() + freqNo;
-
-                    // Handle leap-year dates correctly
-                    var lastDay = new Date(
-                        targetYear,
-                        dueDate.getMonth() + 1,
-                        0
-                    ).getDate();
-
-                    dueDate = new Date(
-                        targetYear,
-                        dueDate.getMonth(),
-                        Math.min(day, lastDay)
-                    );
-
+                    var lastDay = new Date(targetYear, dueDate.getMonth() + 1, 0).getDate();
+                    dueDate = new Date(targetYear, dueDate.getMonth(), Math.min(day, lastDay));
                     break;
             }
 
-            // Format as yyyy-MM-dd
             var formattedDate =
                 dueDate.getFullYear() + '-' +
                 String(dueDate.getMonth() + 1).padStart(2, '0') + '-' +
@@ -243,20 +289,15 @@
             $('#calib_duedt').val(formattedDate);
         }
 
-        // Recalculate whenever any input changes
         $('#calib_donedt, #freq_no, #freq_desc').on('change input', function () {
-
             var doneDate = $('#calib_donedt').val();
 
             if (doneDate) {
-
                 var selectedDate = new Date(doneDate + 'T00:00:00');
                 var today = new Date();
-
                 today.setHours(0, 0, 0, 0);
 
                 if (selectedDate > today) {
-
                     $('#calib_donedt').val('');
                     $('#calib_duedt').val('');
 
@@ -274,6 +315,3 @@
         });
     </script>
 }
-
-
-

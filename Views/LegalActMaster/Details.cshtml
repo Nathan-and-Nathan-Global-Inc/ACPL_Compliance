@@ -1,31 +1,138 @@
 @model Class_legal_act_master
 
 @{
-    ViewData["Title"] = "Legal Act";
+    ViewData["Title"] = "Legal Act Master Details";
 }
 
-<div class="container mt-3">
-    <h2>Legal Act Master</h2>
-    <hr />
-    <dl class="row">
-        <dt class="col-sm-3">Id</dt>
-        <dd class="col-sm-9">@Model.legal_act_slno</dd>
+<style>
+    .detail-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+        background-color: #ffffff;
+    }
 
-        <dt class="col-sm-3">Group Desc</dt>
-        <dd class="col-sm-9">@Model.group_desc</dd>
-        <dt class="col-sm-3">Activity Description</dt>
-        <dd class="col-sm-9">@Model.activity_description</dd>
-        <dt class="col-sm-3">Name of the Act/Law/Rules</dt>
-        <dd class="col-sm-9">@Model.act_law_rules_name</dd>
-        <dt class="col-sm-3">Amendment / Version / Date / Year of Release</dt>
-        <dd class="col-sm-9">@Model.amendment_version_date_year</dd>
-        <dt class="col-sm-3">Rule / Section Applicable</dt>
-        <dd class="col-sm-9">@Model.rule_section_applicable</dd>
-        <dt class="col-sm-3">Regulatory Body</dt>
-        <dd class="col-sm-9">@Model.regulatory_body</dd>
-    </dl>
-    <div class="d-flex gap-2">
-        <a class="btn btn-warning" asp-action="Edit" asp-route-id="@Model.legal_act_slno">Edit</a>
-        <a class="btn btn-secondary" asp-action="Index">Back</a>
+    .detail-header {
+        background-color: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 1rem 1.5rem;
+        border-top-left-radius: 10px;
+        border-top-right-radius: 10px;
+    }
+
+    .section-title {
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: #1e293b;
+        border-bottom: 2px solid #e2e8f0;
+        padding-bottom: 0.45rem;
+        margin-bottom: 1.1rem;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+    }
+
+    .field-box {
+        background-color: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 0.85rem 1rem;
+        height: 100%;
+    }
+
+    .field-label {
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #64748b;
+        text-transform: uppercase;
+        letter-spacing: 0.3px;
+        margin-bottom: 0.3rem;
+    }
+
+    .field-value {
+        font-size: 0.95rem;
+        font-weight: 500;
+        color: #0f172a;
+        word-break: break-word;
+    }
+</style>
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <div class="card detail-card">
+                <!-- Header -->
+                <div class="detail-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <h4 class="mb-0 fw-bold text-dark">Legal Act Master Details</h4>
+                        <small class="text-muted">View statutory, regulatory, and compliance reference details</small>
+                    </div>
+                    <span class="badge bg-light text-dark border px-3 py-2">
+                        ID: <strong>@Model.legal_act_slno</strong>
+                    </span>
+                </div>
+
+                <!-- Body -->
+                <div class="card-body p-4">
+                    <!-- Section 1: Act & Activity Details -->
+                    <div class="section-title">Act & Activity Details</div>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-3">
+                            <div class="field-box">
+                                <div class="field-label">Effective Date</div>
+                                <div class="field-value">@(Model.effective_dt?.ToString("dd-MM-yyyy") ?? "-")</div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="field-box">
+                                <div class="field-label">Act Groups</div>
+                                <div class="field-value">@(string.IsNullOrWhiteSpace(Model.group_desc) ? "-" : Model.group_desc)</div>
+                            </div>
+                        </div>
+                        <div class="col-md-5">
+                            <div class="field-box">
+                                <div class="field-label">Activity Description</div>
+                                <div class="field-value">@(string.IsNullOrWhiteSpace(Model.activity_description) ? "-" : Model.activity_description)</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Section 2: Regulatory & Rule Reference -->
+                    <div class="section-title">Regulatory & Rule Reference</div>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <div class="field-box">
+                                <div class="field-label">Name of the Act/Law/Rules</div>
+                                <div class="field-value">@(string.IsNullOrWhiteSpace(Model.act_law_rules_name) ? "-" : Model.act_law_rules_name)</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="field-box">
+                                <div class="field-label">Amendment / Version / Date / Year of Release</div>
+                                <div class="field-value">@(string.IsNullOrWhiteSpace(Model.amendment_version_date_year) ? "-" : Model.amendment_version_date_year)</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="field-box">
+                                <div class="field-label">Rule / Section Applicable</div>
+                                <div class="field-value">@(string.IsNullOrWhiteSpace(Model.rule_section_applicable) ? "-" : Model.rule_section_applicable)</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="field-box">
+                                <div class="field-label">Regulatory Body</div>
+                                <div class="field-value">@(string.IsNullOrWhiteSpace(Model.regulatory_body) ? "-" : Model.regulatory_body)</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Actions -->
+                    <hr class="my-4" />
+                    <div class="d-flex justify-content-end gap-2">
+                        <a class="btn btn-secondary px-4" asp-action="Index">Back to List</a>
+                        <a class="btn btn-warning px-4" asp-action="Edit" asp-route-id="@Model.legal_act_slno">Edit</a>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 </div>

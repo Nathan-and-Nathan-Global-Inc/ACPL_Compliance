@@ -17,7 +17,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 
-namespace calibpro.Controllers
+namespace compliance.Controllers
 {
     public class LegalActTransController : Controller
     {
@@ -538,8 +538,8 @@ namespace calibpro.Controllers
         // GET: /LegalActTrans/Delete/5
         public IActionResult Delete(int sl)
         {
-            var Legalact = _db.SelectById<Class_legal_act_master>(sl);
-            if (Legalact == null || Legalact.del_status)
+            var Legalact = _db.SelectById<Class_legal_act_hdr>(sl);
+            if (Legalact == null)
             {
                 return NotFound();
             }

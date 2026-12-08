@@ -14,7 +14,7 @@ param(
     [string]$Configuration = "Release",
     [string]$Framework     = "net8.0",
     # Relative to this script. Update if you rename the project file.
-    [string]$ProjectPath   = "..\prvalid.csproj",
+    [string]$ProjectPath   = "..\comapliance.csproj",
     # Optional override for the ZIP's app name; default is the csproj name
     [string]$AppName       = "",
     # Target output folder for the ZIP (your OneDrive folder). You can override at runtime if needed.
@@ -24,7 +24,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 
-Write-Host "=== PUBLISH AND ZIP: acpl_mom ===" -ForegroundColor Cyan
+Write-Host "=== PUBLISH AND ZIP: comapliance ===" -ForegroundColor Cyan
 
 # -------------------------------
 # Resolve absolute paths
