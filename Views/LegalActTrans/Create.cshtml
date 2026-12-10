@@ -701,9 +701,35 @@
             }
 
             // ---------------------------------------------------------
+            // Spinner on the Save / Submit buttons while the request runs
+            // ---------------------------------------------------------
+            var btnHtml = {
+                N: $('#btnSave').html(),
+                Y: $('#btnSubmit').html()
+            };
+
+            function setBusy(isBusy, status) {
+
+                var $btn = status === "Y" ? $('#btnSubmit') : $('#btnSave');
+
+                if (isBusy) {
+                    $('#btnSave, #btnSubmit').prop('disabled', true);
+                    $btn.html('<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Processing...');
+                }
+                else {
+                    $('#btnSave, #btnSubmit').prop('disabled', false);
+                    $('#btnSave').html(btnHtml.N);
+                    $('#btnSubmit').html(btnHtml.Y);
+                }
+            }
+
+            // ---------------------------------------------------------
             // Save / Submit
             // ---------------------------------------------------------
             function saveLegalAct(status) {
+
+                // ignore a second click while a save is running
+                if ($('#btnSave').prop('disabled') || $('#btnSubmit').prop('disabled')) return;
 
                 if (!hot) {
                     Swal.fire("Warning", "The grid is still loading. Please wait.", "warning");
@@ -914,6 +940,8 @@
 
                 formData.append("fileMapJson", JSON.stringify(fileMap));
 
+                setBusy(true, status);
+
                 $.ajax({
                     url: '@Url.Action("SaveLegalAct", "LegalActTrans")',
                     type: 'POST',
@@ -932,11 +960,13 @@
                                     window.location.href = '@Url.Action("Index", "LegalActTrans")';
                                 });
                         } else {
+                            setBusy(false, status);
                             Swal.fire("Error", response.message, "error");
                         }
                     },
 
                     error: function (xhr) {
+                        setBusy(false, status);
                         var message = "Error while saving Legal Act data.";
 
                         if (xhr.responseJSON && xhr.responseJSON.message) {

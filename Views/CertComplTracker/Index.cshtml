@@ -15,7 +15,7 @@
 
         <a href="@Url.Action("Create", "CertComplTracker")"
            class="btn btn-custom btn-add-new">
-             Add New
+            Add New
         </a>
 
         <a href="@Url.Action("Download", "CertComplTracker")"
@@ -42,9 +42,6 @@
         }
         else if (msg === 'Data Saved') {
             showSaveAlert();
-        }
-        else if (msg === 'Data Deleted') {
-            showDeleteAlert();
         }
     }
 
@@ -103,7 +100,7 @@
             if (result.isConfirmed) {
 
                 $.ajax({
-                    url: '@Url.Action("Delete", "CertComplTracker")',
+                    url: '@Url.Action("DeleteConfirmed", "CertComplTracker")',
                     type: "POST",
                     data: {
                         id: id,
@@ -114,25 +111,31 @@
 
                         if (response && response.success) {
 
-                            cell.getRow().delete();
-                            showDeleteAlert();
+                            Swal.fire(
+                                "Deleted!",
+                                "Data deleted.",
+                                "success"
+                            ).then(function () {
+                                // Refresh the list after the user closes the message
+                                window.location.href = '@Url.Action("Index", "CertComplTracker")';
+                            });
 
                         }
                         else {
-                            Swal.fire({
-                                title: "Error",
-                                text: response.message || "Unable to delete the record.",
-                                icon: "error"
-                            });
+                            Swal.fire(
+                                "Error!",
+                                (response && response.message) || "Unable to delete record.",
+                                "error"
+                            );
                         }
                     },
                     error: function () {
 
-                        Swal.fire({
-                            title: "Error",
-                            text: "Something went wrong while deleting the record.",
-                            icon: "error"
-                        });
+                        Swal.fire(
+                            "Error!",
+                            "Something went wrong while deleting.",
+                            "error"
+                        );
                     }
                 });
             }

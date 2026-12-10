@@ -534,38 +534,68 @@ namespace compliance.Controllers
         // =====================================================================
         // Delete
         // =====================================================================
-
-        // GET: /LegalActTrans/Delete/5
-        public IActionResult Delete(int sl)
-        {
-            var Legalact = _db.SelectById<Class_legal_act_hdr>(sl);
-            if (Legalact == null)
-            {
-                return NotFound();
-            }
-            return View(Legalact);
-        }
-
-        // POST: /LegalActTrans/Delete/5
-        [HttpPost, ActionName("Delete")]
+        // POST: /LegalActTrans/Delete   (called by the list page)
+        [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult DeleteConfirmed(int sl)
+        public IActionResult Delete(int id)
         {
+            var filesToRemove = new List<string>();
+
             try
             {
-                var Legalact = _db.SelectById<Class_legal_act_master>(sl);
-                if (Legalact == null)
+                var hdr = _db.SelectById<Class_legal_act_hdr>(id);
+                if (hdr == null)
+                    return Json(new { success = false, message = "Record not found." });
+
+                if (hdr.submit_status == "Y")
+                    return Json(new { success = false, message = "Submitted records cannot be deleted." });
+
+                var database = _db.GetDatabase();
+
+                // Files uploaded for THIS month only (other months' paths on the row are
+                // copies of the previous month's files and must stay on disk).
+                string monthField = GetLegalActMonthField(LegalActHdrMonth(hdr));
+                if (monthField != null)
                 {
-                    return NotFound();
+                    var children = database.Fetch<Class_legal_act_child>(
+                        "WHERE legal_act_hdr_slno = @0", id);
+
+                    foreach (var c in children)
+                    {
+                        string rel = GetLegalActMonthFilePath(c, monthField);
+                        if (!string.IsNullOrWhiteSpace(rel)) filesToRemove.Add(rel);
+                    }
                 }
-                TempData["msg"] = "Data Deleted";
-                return RedirectToAction(nameof(Index));
+
+                using (var tx = database.GetTransaction())
+                {
+                    // children first, then the header
+                    database.Execute("DELETE FROM legal_act_child WHERE legal_act_hdr_slno = @0", id);
+                    database.Execute("DELETE FROM legal_act_hdr   WHERE legal_act_hdr_slno = @0", id);
+                    tx.Complete();
+                }
+
+                //// DB committed: remove this month's uploaded files (best effort)
+                //foreach (var rel in filesToRemove)
+                //{
+                //    try
+                //    {
+                //        string phys = Path.Combine(_env.WebRootPath,
+                //            rel.Replace("/", Path.DirectorySeparatorChar.ToString()));
+                //        if (System.IO.File.Exists(phys)) System.IO.File.Delete(phys);
+                //    }
+                //    catch (Exception ex)
+                //    {
+                //        _logger.LogWarning(ex, "Could not delete file {path}", rel);
+                //    }
+                //}
+
+                return Json(new { success = true });
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error deleting Legalact{groupId}", sl);
-                TempData["msg"] = "Error deleting group";
-                return RedirectToAction(nameof(Index));
+                _logger.LogError(ex, "Error deleting Legal Act {id}", id);
+                return Json(new { success = false, message = "Error deleting the record." });
             }
         }
 
