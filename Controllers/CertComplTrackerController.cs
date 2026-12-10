@@ -259,13 +259,13 @@ namespace compliance.Controllers
         }
 
         // POST: /Legal Acts/Delete/5
-        [HttpPost, ActionName("Delete")]
+        [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult DeleteConfirmed(int sl)
+        public IActionResult DeleteConfirmed(int id)
         {
             try
             {
-                var legalact= _db.SelectById<Class_certi_comp_tracker>(sl);
+                var legalact= _db.SelectById<Class_certi_comp_tracker>(id);
                 if (legalact== null)
                 {
                     return NotFound();
@@ -273,12 +273,12 @@ namespace compliance.Controllers
 
                 legalact.del_status = true;
                 _db.Update<Class_certi_comp_tracker>(legalact);
-                TempData["msg"] = "Data Deleted";
-                return RedirectToAction(nameof(Index));
+                //TempData["msg"] = "Data Deleted";
+                return Json(new { success = true });
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error deleting legalact{groupId}", sl);
+                _logger.LogError(ex, "Error deleting legalact{groupId}", id);
                 TempData["msg"] = "Error deleting group";
                 return RedirectToAction(nameof(Index));
             }

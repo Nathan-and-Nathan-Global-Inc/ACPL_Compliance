@@ -21,6 +21,7 @@
     <div id="factory-act-table"></div>
 
 </div>
+@Html.AntiForgeryToken()
 
 <script>
 
@@ -44,8 +45,8 @@
     (function () {
 
         var tableData = @Html.Raw(
-                        JsonConvert.SerializeObject(Model)
-                );
+                                                JsonConvert.SerializeObject(Model)
+                                );
 
         var table = new Tabulator("#factory-act-table", {
 
@@ -236,7 +237,7 @@
             if (result.isConfirmed) {
 
                 $.ajax({
-                    url: '@Url.Action("Delete", "FactoryActTrans")',
+                    url: '@Url.Action("DeleteConfirmed", "FactoryActTrans")',
                     type: "POST",
                     data: {
                         id: id,
@@ -247,25 +248,31 @@
 
                         if (response && response.success) {
 
-                            cell.getRow().delete();
-                            showDeleteAlert();
+                            Swal.fire(
+                                "Deleted!",
+                                "Data deleted.",
+                                "success"
+                            ).then(function () {
+                                // Refresh the list after the user closes the message
+                                window.location.href = '@Url.Action("Index", "FactoryActTrans")';
+                            });
 
                         }
                         else {
-                            Swal.fire({
-                                title: "Error",
-                                text: response.message || "Unable to delete the record.",
-                                icon: "error"
-                            });
+                            Swal.fire(
+                                "Error!",
+                                (response && response.message) || "Unable to delete record.",
+                                "error"
+                            );
                         }
                     },
                     error: function () {
 
-                        Swal.fire({
-                            title: "Error",
-                            text: "Something went wrong while deleting the record.",
-                            icon: "error"
-                        });
+                        Swal.fire(
+                            "Error!",
+                            "Something went wrong while deleting.",
+                            "error"
+                        );
                     }
                 });
             }

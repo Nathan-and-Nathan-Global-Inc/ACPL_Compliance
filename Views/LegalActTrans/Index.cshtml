@@ -21,6 +21,7 @@
     <div id="legal-act-table"></div>
 
 </div>
+@Html.AntiForgeryToken()
 
 <script>
 
@@ -51,8 +52,8 @@
     (function () {
 
         var tableData = @Html.Raw(
-                                                                                                                                                                                                JsonConvert.SerializeObject(Model)
-                                                                                                                                );
+                                                                                                                                                                                                                                                                                                                                                                                                JsonConvert.SerializeObject(Model)
+                                                                                                                                                                                                                                                                );
 
         var monthNames = [
             'January', 'February', 'March', 'April', 'May', 'June',
@@ -308,42 +309,96 @@
                     }
                 },
 
-                // DELETE
+                // DELETE (draft records only)
                 {
                     title: "",
-                    field: "legal_act_hdr_slno",
+                    field: "delete",
                     width: 60,
                     hozAlign: "center",
                     headerSort: false,
 
                     formatter: function (cell) {
 
-                        var rowData = cell.getRow().getData();
-
                         // Hide Delete button for submitted records
-                        if (rowData.submit_status === "Y") {
+                        if (cell.getRow().getData().submit_status === "Y") {
                             return "";
                         }
 
-                        var id = cell.getValue();
+                        return '<i class="bi bi-trash-fill delete-icon text-danger" ' +
+                            'style="font-size:1.1rem; cursor:pointer" title="Delete"></i>';
+                    },
 
-                        var deleteUrl =
-                            '@Url.Action("Delete", "LegalActTrans")'
-                            + '?sl=' + id;
-
-                        return '<a href="' + deleteUrl +
-                            '" class="btn btn-link text-danger p-0" ' +
-                            'title="Delete">' +
-                            '<i class="bi bi-trash-fill delete-icon" ' +
-                            'style="font-size:1.1rem"></i>' +
-                            '</a>';
-                    }
+                    cellClick: handleDeleteClick
                 }
 
             ]
         });
 
     })();
+
+    // Delete record (draft only): child rows first, then the header
+    function handleDeleteClick(e, cell) {
+
+        var rowData = cell.getRow().getData();
+
+        if (rowData.submit_status === "Y") {
+            return;
+        }
+
+        var id = rowData.legal_act_hdr_slno;
+
+        Swal.fire({
+            title: "Are you sure?",
+            text: "This record will be deleted.",
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonColor: "#3085d6",
+            cancelButtonColor: "#d33",
+            confirmButtonText: "Yes, Delete"
+        }).then((result) => {
+
+            if (result.isConfirmed) {
+
+                $.ajax({
+                    url: '@Url.Action("Delete", "LegalActTrans")',
+                    type: "POST",
+                    data: {
+                        id: id,
+                        __RequestVerificationToken:
+                            $('input[name="__RequestVerificationToken"]').val()
+                    },
+                    success: function (response) {
+
+                        if (response && response.success) {
+
+                            Swal.fire(
+                                "Deleted!",
+                                "Data deleted.",
+                                "success"
+                            ).then(function () {
+                                // Refresh the list after the user closes the message
+                                window.location.href = '@Url.Action("Index", "LegalActTrans")';
+                            });
+                        }
+                        else {
+                            Swal.fire(
+                                "Error!",
+                                (response && response.message) || "Unable to delete record.",
+                                "error"
+                            );
+                        }
+                    },
+                    error: function () {
+                        Swal.fire(
+                            "Error!",
+                            "Something went wrong while deleting.",
+                            "error"
+                        );
+                    }
+                });
+            }
+        });
+    }
 
     // Add New:
     //   no record for this financial year   -> Create page (April)

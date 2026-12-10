@@ -483,25 +483,34 @@ namespace compliance.Controllers
         }
 
         // POST: /Factory Acts/Delete/5
-        [HttpPost, ActionName("Delete")]
+        [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult DeleteConfirmed(int sl)
+        public IActionResult DeleteConfirmed(int id)
         {
             try
             {
-                var Factoryact = _db.SelectById<Class_factory_act_master>(sl);
-                if (Factoryact == null)
+                var hdr = _db.SelectById<Class_factory_act_hdr>(id);
+                if (hdr == null)
+                    return Json(new { success = false, message = "Record not found." });
+
+                if (hdr.submit_status == "Y")
+                    return Json(new { success = false, message = "Submitted records cannot be deleted." });
+
+                var db = _db.GetDatabase();
+                using (var tx = db.GetTransaction())
                 {
-                    return NotFound();
+                    // children first, then header
+                    db.Execute("DELETE FROM factory_act_child WHERE fact_act_hdr_slno = @0", id);
+                    db.Execute("DELETE FROM factory_act_hdr   WHERE fact_act_hdr_slno = @0", id);
+                    tx.Complete();
                 }
-                TempData["msg"] = "Data Deleted";
-                return RedirectToAction(nameof(Index));
+
+                return Json(new { success = true });
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error deleting Factoryact{groupId}", sl);
-                TempData["msg"] = "Error deleting group";
-                return RedirectToAction(nameof(Index));
+                _logger.LogError(ex, "Error deleting factory act {id}", id);
+                return Json(new { success = false, message = "Error deleting the record." });
             }
         }
 
