@@ -25,21 +25,68 @@ namespace compliance.Controllers
             _webHostEnvironment = webHostEnvironment;
         }
 
-        // GET: /legalactmaster
-        public IActionResult Index()
+        // GET: /CertComplTracker
+        public IActionResult Index(string? status)
         {
             try
             {
+                var today = DateTime.Today;
+                var soonLimit = today.AddDays(30);
+                var filter = (status ?? "all").Trim().ToLowerInvariant();
+
                 var certcompltrack = _db.SelectAll<Class_certi_comp_tracker>()
                     .Where(t => t.del_status == false)
-                    .OrderBy(t => t.calib_donedt)
                     .ToList();
+
+                if (filter == "overdue")
+                {
+                    certcompltrack = certcompltrack
+                        .Where(t => { var d = ParseDate(t.calib_duedt); return d.HasValue && d.Value.Date < today; })
+                        .ToList();
+                }
+                else if (filter == "due" || filter == "duesoon" || filter == "due-soon")
+                {
+                    filter = "due";
+                    certcompltrack = certcompltrack
+                        .Where(t => { var d = ParseDate(t.calib_duedt); return d.HasValue && d.Value.Date >= today && d.Value.Date <= soonLimit; })
+                        .ToList();
+                }
+                else if (filter == "healthy")
+                {
+                    certcompltrack = certcompltrack
+                        .Where(t =>
+                        {
+                            var d = ParseDate(t.calib_duedt);
+                            return !d.HasValue || d.Value.Date > soonLimit;
+                        })
+                        .ToList();
+                }
+                else
+                {
+                    filter = "all";
+                }
+
+                certcompltrack = certcompltrack
+                    .OrderBy(t => ParseDate(t.calib_duedt) ?? DateTime.MaxValue)
+                    .ThenBy(t => t.equipment)
+                    .ToList();
+
+                ViewBag.StatusFilter = filter;
+                ViewBag.StatusLabel = filter switch
+                {
+                    "overdue" => "Overdue",
+                    "due" => "Due Soon (30 days)",
+                    "healthy" => "Healthy",
+                    _ => "All"
+                };
                 return View(certcompltrack);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error loading Legal Acts");
-                TempData["msg"] = "Error loading Legal Acts";
+                _logger.LogError(ex, "Error loading certificate compliance tracker");
+                TempData["msg"] = "Error loading certificate compliance tracker";
+                ViewBag.StatusFilter = "all";
+                ViewBag.StatusLabel = "All";
                 return View(Enumerable.Empty<Class_certi_comp_tracker>());
             }
         }
@@ -501,6 +548,17 @@ namespace compliance.Controllers
             }
 
             return value;
+        }
+
+        private static DateTime? ParseDate(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return null;
+            var s = value.Trim();
+            string[] formats = { "yyyy-MM-dd", "dd-MM-yyyy", "dd/MM/yyyy", "MM/dd/yyyy", "yyyy/MM/dd", "dd-MMM-yyyy", "dd MMM yyyy", "yyyy-MM-ddTHH:mm:ss", "yyyy-MM-dd HH:mm:ss" };
+            if (DateTime.TryParseExact(s, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt)) return dt;
+            if (DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out dt)) return dt;
+            if (DateTime.TryParse(s, out dt)) return dt;
+            return null;
         }
 
     }

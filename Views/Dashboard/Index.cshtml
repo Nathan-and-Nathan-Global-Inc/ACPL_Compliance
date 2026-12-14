@@ -1,11 +1,584 @@
-﻿
+﻿@model DashboardViewModel
+@using System
 @{
     ViewData["Title"] = "Dashboard";
     Layout = "~/Views/Shared/_Layout.cshtml";
+
+    var totalDueAttention = Model.CertOverdue + Model.CertDueSoon + Model.FactoryOverdue + Model.FactoryDueSoon + Model.LegalOverdue + Model.LegalDueSoon;
+    var overallRecords = Model.CertTotal + Model.FactoryTotal + Model.LegalTotal;
+    var overallSubmitted = Model.FactorySubmitted + Model.LegalSubmitted;
+    var overallPending = Model.FactoryPending + Model.LegalPending;
+    var complianceRate = overallRecords == 0 ? 0 : (int)System.Math.Round((overallSubmitted * 100.0) / System.Math.Max(1, Model.FactoryTotal + Model.LegalTotal));
 }
 
+<style>
+    .dash-hero {
+        background: linear-gradient(135deg, #0f5f3a 0%, #1a8a5a 55%, #7abf6a 100%);
+        color: #fff;
+        border-radius: 18px;
+        padding: 28px 28px 22px 28px;
+        box-shadow: 0 10px 30px rgba(15, 95, 58, 0.18);
+        margin-bottom: 22px;
+        position: relative;
+        overflow: hidden;
+    }
+    .dash-hero::after {
+        content: "";
+        position: absolute;
+        right: -60px;
+        top: -60px;
+        width: 220px;
+        height: 220px;
+        border-radius: 50%;
+        background: rgba(255,255,255,0.08);
+    }
+    .dash-hero::before {
+        content: "";
+        position: absolute;
+        right: 120px;
+        bottom: -70px;
+        width: 180px;
+        height: 180px;
+        border-radius: 50%;
+        background: rgba(255,255,255,0.06);
+    }
+    .dash-hero .eyebrow {
+        font-size: 0.8rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        opacity: 0.9;
+        font-weight: 700;
+    }
+    .dash-hero h2 {
+        margin: 6px 0 6px 0;
+        font-size: 1.9rem;
+        font-weight: 800;
+        color: #fff;
+    }
+    .dash-hero .sub {
+        opacity: 0.92;
+        font-size: 0.98rem;
+        max-width: 720px;
+    }
+    .dash-hero .hero-meta {
+        display: flex;
+        gap: 18px;
+        flex-wrap: wrap;
+        margin-top: 18px;
+    }
+    .hero-pill {
+        background: rgba(255,255,255,0.14);
+        border: 1px solid rgba(255,255,255,0.18);
+        border-radius: 12px;
+        padding: 10px 14px;
+        min-width: 150px;
+        backdrop-filter: blur(2px);
+    }
+    .hero-pill .label { font-size: 0.75rem; opacity: 0.9; text-transform: uppercase; letter-spacing: .04em; }
+    .hero-pill .value { font-size: 1.45rem; font-weight: 800; line-height: 1.2; margin-top: 2px; }
 
-<h3 class="page-title">
-    Dashboard
-</h3>
+    .kpi-card {
+        background: #fff;
+        border: 1px solid #e6efe8;
+        border-radius: 16px;
+        padding: 18px 18px 16px 18px;
+        box-shadow: 0 4px 14px rgba(17, 38, 24, 0.04);
+        height: 100%;
+        transition: transform .15s ease, box-shadow .15s ease;
+    }
+    .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(17,38,24,0.08); }
+    .kpi-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .kpi-icon {
+        width: 46px; height: 46px; border-radius: 12px;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 1.25rem; flex: 0 0 46px;
+    }
+    .kpi-label { font-size: 0.82rem; color: #5f6f65; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+    .kpi-value { font-size: 2rem; font-weight: 800; color: #163d2a; line-height: 1; }
+    .kpi-note { margin-top: 10px; font-size: 0.8rem; color: #6b7c72; }
+    .kpi-note .good { color: #1f9d63; font-weight: 700; }
+    .kpi-note .warn { color: #d97706; font-weight: 700; }
+    .kpi-note .bad { color: #dc2626; font-weight: 700; }
 
+    .panel {
+        background: #fff;
+        border: 1px solid #e6efe8;
+        border-radius: 16px;
+        box-shadow: 0 4px 14px rgba(17, 38, 24, 0.04);
+        height: 100%;
+    }
+    .panel-header {
+        padding: 16px 18px 0 18px;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+    }
+    .panel-title { font-size: 1rem; font-weight: 800; color: #1f3f2f; margin: 0; }
+    .panel-sub { font-size: 0.8rem; color: #6b7c72; margin-top: 4px; }
+    .panel-body { padding: 14px 18px 18px 18px; }
+
+    .status-list { list-style: none; margin: 0; padding: 0; }
+        .status-link { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; gap: 12px; text-decoration: none; color: inherit; border-radius: 8px; }
+    .status-link:hover { background: #f7fbf8; }
+    .status-link:hover .status-name { color: #14553a; }
+    .status-link:hover .status-count { color: #0f6a43; }
+    .kpi-value-link { text-decoration: none; color: inherit; display: inline-block; }
+    .kpi-value-link:hover .kpi-value { color: #0f6a43; }
+    .kpi-link { text-decoration: none; font-weight: 700; }
+    .kpi-link:hover { text-decoration: underline; }
+.status-list li { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px dashed #edf2ee; gap: 12px; }
+    .status-list li:last-child { border-bottom: 0; padding-bottom: 2px; }
+    .status-name { display: flex; align-items: center; gap: 10px; color: #33443b; font-size: 0.9rem; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: 0 0 10px; }
+    .status-count { font-weight: 800; color: #163d2a; }
+
+    .attention-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+    .attention-table th {
+        font-size: 0.74rem; text-transform: uppercase; letter-spacing: .05em; color: #6b7c72;
+        font-weight: 700; padding: 10px 10px; border-bottom: 1px solid #e8efea; background: #fbfdfb;
+    }
+    .attention-table td { padding: 12px 10px; border-bottom: 1px solid #f0f4f1; vertical-align: middle; font-size: 0.88rem; color: #2f3f38; }
+    .attention-table tr:last-child td { border-bottom: 0; }
+    .item-title { font-weight: 700; color: #183c2a; }
+    .item-ref { font-size: 0.78rem; color: #708178; margin-top: 2px; }
+    .pill {
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 5px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 800; white-space: nowrap;
+    }
+    .pill-overdue { background: #fdebec; color: #c81e37; }
+    .pill-soon { background: #fff6df; color: #b26a00; }
+    .pill-ok { background: #eaf8f0; color: #1a7a52; }
+    .pill-module { background: #eef5f1; color: #2f6a50; font-weight: 700; }
+
+    .empty-state { padding: 28px 16px; text-align: center; color: #72837a; }
+    .empty-state .bi { font-size: 2rem; display: block; margin-bottom: 8px; color: #9bb5a7; }
+    .quick-links a {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        padding: 12px 0; border-bottom: 1px dashed #edf2ee; text-decoration: none; color: #234235; font-weight: 600;
+    }
+    .quick-links a:last-child { border-bottom: 0; padding-bottom: 0; }
+    .quick-links a:hover { color: #0f6a43; }
+    .quick-links .ql-left { display: flex; align-items: center; gap: 10px; }
+    .ql-icon { width: 34px; height: 34px; border-radius: 10px; background: #eff8f3; color: #1a7a52; display: inline-flex; align-items: center; justify-content: center; }
+    .section-gap { margin-bottom: 20px; }
+    .glance-link { text-decoration: none; color: inherit; display: block; height: 100%; }
+    .glance-card {
+        background: #f7fbf8; border: 1px solid #e8f0ea; border-radius: 14px; padding: 16px;
+        height: 100%; transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease, background .15s ease;
+    }
+    .glance-link:hover .glance-card { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(17,38,24,.08); border-color: #b9d7c8; background: #f2faf6; }
+    .glance-label { font-size:.74rem; color:#6b7c72; font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
+    .glance-value { font-size:1.8rem; font-weight:800; color:#184230; margin-top:4px; line-height:1.1; }
+    .glance-cta { margin-top:10px; font-size:.78rem; color:#1f7a55; font-weight:700; }
+    .glance-link:hover .glance-cta { text-decoration: underline; }
+    .glance-inline-link { color:#1f7a55; font-weight:700; text-decoration: none; }
+    .glance-inline-link:hover { text-decoration: underline; color:#14553a; }
+    @@media (max-width: 767px) {
+        .dash-hero h2 { font-size: 1.55rem; }
+        .kpi-value { font-size: 1.75rem; }
+    }
+</style>
+
+<div class="dash-hero">
+    <div class="eyebrow">Compliance Control Center</div>
+    <h2>Compliance Dashboard</h2>
+    <div class="sub">Track certificate validity, factory act obligations, and legal act submissions from one place. Focus on what is overdue, what is due next, and what is already on track.</div>
+    <div class="hero-meta">
+        <div class="hero-pill">
+            <div class="label">Records tracked</div>
+            <div class="value">@overallRecords</div>
+        </div>
+        <div class="hero-pill">
+            <div class="label">Needs attention</div>
+            <div class="value">@totalDueAttention</div>
+        </div>
+        <div class="hero-pill">
+            <div class="label">Submission rate</div>
+            <div class="value">@complianceRate%</div>
+        </div>
+        <div class="hero-pill">
+            <div class="label">Snapshot</div>
+            <div class="value" style="font-size:1.05rem; font-weight:700; margin-top:6px;">@Model.GeneratedAt.ToString("dd MMM yyyy, hh:mm tt")</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 section-gap">
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Certificate tracker</div>
+                    <div class="kpi-value">@Model.CertTotal</div>
+                </div>
+                <div class="kpi-icon" style="background:#ecfbf4; color:#17925a;"><i class="bi bi-patch-check-fill"></i></div>
+            </div>
+            <div class="kpi-note">
+                <span class="bad">@Model.CertOverdue overdue</span> &nbsp;·&nbsp; <span class="warn">@Model.CertDueSoon due soon</span>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Factory act records</div>
+                    <div class="kpi-value">@Model.FactoryTotal</div>
+                </div>
+                <div class="kpi-icon" style="background:#eef4ff; color:#2f6fed;"><i class="bi bi-buildings-fill"></i></div>
+            </div>
+            <div class="kpi-note">
+                <span class="good">@Model.FactorySubmitted submitted</span> &nbsp;·&nbsp; <span class="warn">@Model.FactoryPending pending</span>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Legal act records</div>
+                    <div class="kpi-value">@Model.LegalTotal</div>
+                </div>
+                <div class="kpi-icon" style="background:#f4f0ff; color:#7c5ce6;"><i class="bi bi-balance-scale"></i></div>
+            </div>
+            <div class="kpi-note">
+                <span class="good">@Model.LegalSubmitted submitted</span> &nbsp;·&nbsp; <span class="warn">@Model.LegalPending pending</span>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Action required</div>
+                    <div class="kpi-value">@totalDueAttention</div>
+                </div>
+                <div class="kpi-icon" style="background:#fff3f2; color:#e05252;"><i class="bi bi-exclamation-triangle-fill"></i></div>
+            </div>
+            <div class="kpi-note">
+                Overdue &amp; due-within-30-days items across all modules
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 section-gap">
+    <div class="col-12 col-lg-4">
+        <div class="panel">
+            <div class="panel-header">
+                <div>
+                    <h3 class="panel-title">Certificate health</h3>
+                    <div class="panel-sub">Calibration due status for tracked equipment</div>
+                </div>
+                <span class="pill pill-module">Certificates</span>
+            </div>
+            <div class="panel-body">
+                <div id="chartCert" style="min-height: 260px;"></div>
+                <ul class="status-list">
+                    <li><a class="status-link" href="@Url.Action("Index", "CertComplTracker", new { status = "healthy" })"><span class="status-name"><span class="dot" style="background:#1f9d63;"></span>Healthy</span><span class="status-count">@Model.CertHealthy</span></a></li>
+                    <li><a class="status-link" href="@Url.Action("Index", "CertComplTracker", new { status = "due" })"><span class="status-name"><span class="dot" style="background:#f2a93b;"></span>Due soon (30 days)</span><span class="status-count">@Model.CertDueSoon</span></a></li>
+                    <li><a class="status-link" href="@Url.Action("Index", "CertComplTracker", new { status = "overdue" })"><span class="status-name"><span class="dot" style="background:#e05252;"></span>Overdue</span><span class="status-count">@Model.CertOverdue</span></a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-4">
+        <div class="panel">
+            <div class="panel-header">
+                <div>
+                    <h3 class="panel-title">Submission status</h3>
+                    <div class="panel-sub">Factory and legal act record progress</div>
+                </div>
+            </div>
+            <div class="panel-body">
+                <div id="chartSubmission" style="min-height: 290px;"></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-4">
+        <div class="panel">
+            <div class="panel-header">
+                <div>
+                    <h3 class="panel-title">Module coverage</h3>
+                    <div class="panel-sub">Where your compliance records sit</div>
+                </div>
+            </div>
+            <div class="panel-body">
+                <div id="chartMix" style="min-height: 290px;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 section-gap">
+    <div class="col-12 col-xl-7">
+        <div class="panel">
+            <div class="panel-header">
+                <div>
+                    <h3 class="panel-title">Attention needed</h3>
+                    <div class="panel-sub">Overdue items should be handled first</div>
+                </div>
+                <span class="pill pill-overdue"><i class="bi bi-exclamation-circle"></i> @Model.OverdueItems.Count shown</span>
+            </div>
+            <div class="panel-body" style="padding-top: 6px;">
+                @if (Model.OverdueItems.Count == 0)
+                {
+                    <div class="empty-state">
+                        <i class="bi bi-check2-circle"></i>
+                        <div style="font-weight:700; color:#2f5f49;">No overdue items</div>
+                        <div style="font-size:0.84rem;">Everything past due is clear right now.</div>
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="attention-table">
+                            <thead>
+                                <tr>
+                                    <th>Item</th>
+                                    <th>Module</th>
+                                    <th>Due date</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in Model.OverdueItems)
+                                {
+                                    <tr>
+                                        <td>
+                                            <div class="item-title">@item.Title</div>
+                                            <div class="item-ref">Ref: @item.Reference</div>
+                                        </td>
+                                        <td><span class="pill pill-module">@item.Module</span></td>
+                                        <td>@item.DueDate</td>
+                                        <td><span class="pill pill-overdue">@System.Math.Abs(item.DaysLeft)d overdue</span></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-xl-5">
+        <div class="panel">
+            <div class="panel-header">
+                <div>
+                    <h3 class="panel-title">Due in next 30 days</h3>
+                    <div class="panel-sub">Plan these before they become overdue</div>
+                </div>
+                <span class="pill pill-soon"><i class="bi bi-clock"></i> @Model.DueSoonItems.Count shown</span>
+            </div>
+            <div class="panel-body" style="padding-top: 6px;">
+                @if (Model.DueSoonItems.Count == 0)
+                {
+                    <div class="empty-state">
+                        <i class="bi bi-calendar2-check"></i>
+                        <div style="font-weight:700; color:#2f5f49;">Nothing due soon</div>
+                        <div style="font-size:0.84rem;">No items are due in the next 30 days.</div>
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="attention-table">
+                            <thead>
+                                <tr>
+                                    <th>Item</th>
+                                    <th>Module</th>
+                                    <th>Due</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in Model.DueSoonItems)
+                                {
+                                    <tr>
+                                        <td>
+                                            <div class="item-title">@item.Title</div>
+                                            <div class="item-ref">Ref: @item.Reference</div>
+                                        </td>
+                                        <td><span class="pill pill-module">@item.Module</span></td>
+                                        <td><span class="pill pill-soon">@item.DaysLeft day(s)</span></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-12 col-lg-8">
+        <div class="panel">
+            <div class="panel-header">
+                <div>
+                    <h3 class="panel-title">At a glance</h3>
+                    <div class="panel-sub">A quick summary of master data and record volumes</div>
+                </div>
+            </div>
+            <div class="panel-body">
+                <div class="row g-3">
+                    <div class="col-6 col-md-3">
+                        <a href="@Url.Action("Index", "GroupMaster")" class="glance-link" title="Open Act Groups">
+                            <div class="glance-card">
+                                <div class="glance-label">Act groups</div>
+                                <div class="glance-value">@Model.GroupCount</div>
+                                <div class="glance-cta">View list <i class="bi bi-arrow-right"></i></div>
+                            </div>
+                        </a>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <a href="@Url.Action("Index", "FactoryActMaster")" class="glance-link" title="Open Factory Act Masters">
+                            <div class="glance-card">
+                                <div class="glance-label">Factory masters</div>
+                                <div class="glance-value">@Model.FactoryMasterCount</div>
+                                <div class="glance-cta">View list <i class="bi bi-arrow-right"></i></div>
+                            </div>
+                        </a>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <a href="@Url.Action("Index", "LegalActMaster")" class="glance-link" title="Open Legal Act Masters">
+                            <div class="glance-card">
+                                <div class="glance-label">Legal masters</div>
+                                <div class="glance-value">@Model.LegalMasterCount</div>
+                                <div class="glance-cta">View list <i class="bi bi-arrow-right"></i></div>
+                            </div>
+                        </a>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="glance-card" style="height:100%;">
+                            <div class="glance-label">Submissions pending</div>
+                            <div class="glance-value">@overallPending</div>
+                            <div class="glance-cta" style="display:flex; gap:10px; flex-wrap:wrap;">
+                                <a href="@Url.Action("Index", "FactoryActTrans")" class="glance-inline-link">Factory</a>
+                                <span style="color:#c7d6ce;">|</span>
+                                <a href="@Url.Action("Index", "LegalActTrans")" class="glance-inline-link">Legal</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-4">
+        <div class="panel">
+            <div class="panel-header">
+                <div>
+                    <h3 class="panel-title">Quick actions</h3>
+                    <div class="panel-sub">Jump straight to the working screens</div>
+                </div>
+            </div>
+            <div class="panel-body quick-links">
+                <a href="@Url.Action("Index", "CertComplTracker")">
+                    <span class="ql-left"><span class="ql-icon"><i class="bi bi-patch-check"></i></span>Certificate Compliance Tracker</span>
+                    <i class="bi bi-arrow-right"></i>
+                </a>
+                <a href="@Url.Action("Index", "FactoryActTrans")">
+                    <span class="ql-left"><span class="ql-icon"><i class="bi bi-buildings"></i></span>Factory Act Requirements</span>
+                    <i class="bi bi-arrow-right"></i>
+                </a>
+                <a href="@Url.Action("Index", "LegalActTrans")">
+                    <span class="ql-left"><span class="ql-icon"><i class="bi bi-balance-scale"></i></span>Legal Act Requirements</span>
+                    <i class="bi bi-arrow-right"></i>
+                </a>
+                <a href="@Url.Action("ViewReport", "FactoryReport")">
+                    <span class="ql-left"><span class="ql-icon"><i class="bi bi-file-earmark-bar-graph"></i></span>Factory Act Report</span>
+                    <i class="bi bi-arrow-right"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    (function () {
+        var certSeries = [@Model.CertHealthy, @Model.CertDueSoon, @Model.CertOverdue];
+        var certTotal = certSeries.reduce(function (a, b) { return a + b; }, 0);
+
+        var certStatusMap = ['healthy', 'due', 'overdue'];
+        var certBaseUrl = '@Url.Action("Index", "CertComplTracker")';
+        var certOptions = {
+            chart: {
+                type: 'donut',
+                height: 280,
+                fontFamily: 'PublicSans, Calibri, sans-serif',
+                events: {
+                    dataPointSelection: function (event, chartContext, config) {
+                        if (certTotal === 0) return;
+                        var status = certStatusMap[config.dataPointIndex] || 'all';
+                        window.location.href = certBaseUrl + '?status=' + encodeURIComponent(status);
+                    }
+                }
+            },
+            series: certTotal === 0 ? [1] : certSeries,
+            labels: certTotal === 0 ? ['No data'] : ['Healthy', 'Due soon', 'Overdue'],
+            colors: certTotal === 0 ? ['#dbe7df'] : ['#1f9d63', '#f2a93b', '#e05252'],
+            legend: { show: false },
+            dataLabels: { enabled: certTotal !== 0 },
+            stroke: { width: 4, colors: ['#fff'] },
+            states: { active: { filter: { type: 'darken', value: 0.88 } } },
+            plotOptions: {
+                pie: {
+                    donut: {
+                        size: '72%',
+                        labels: {
+                            show: true,
+                            name: { show: true, color: '#6b7c72', fontSize: '13px' },
+                            value: { show: true, fontSize: '24px', fontWeight: 800, color: '#163d2a' },
+                            total: {
+                                show: true,
+                                label: certTotal === 0 ? 'No data' : 'Certificates',
+                                fontSize: '12px',
+                                color: '#6b7c72',
+                                formatter: function () { return certTotal === 0 ? '0' : certTotal; }
+                            }
+                        }
+                    }
+                }
+            },
+            tooltip: { y: { formatter: function (v) { return v + ' item(s)'; } } }
+        };
+        var certChart = new ApexCharts(document.querySelector('#chartCert'), certOptions);
+        certChart.render();
+        document.querySelector('#chartCert').style.cursor = certTotal === 0 ? 'default' : 'pointer';
+
+        var subOptions = {
+            chart: { type: 'bar', height: 300, stacked: true, toolbar: { show: false }, fontFamily: 'PublicSans, Calibri, sans-serif' },
+            series: [
+                { name: 'Submitted', data: [@Model.FactorySubmitted, @Model.LegalSubmitted] },
+                { name: 'Pending', data: [@Model.FactoryPending, @Model.LegalPending] }
+            ],
+            xaxis: { categories: ['Factory Act', 'Legal Act'], axisBorder: { show: false }, axisTicks: { show: false } },
+            colors: ['#1f9d63', '#f2a93b'],
+            plotOptions: { bar: { borderRadius: 8, columnWidth: '38%' } },
+            dataLabels: { enabled: false },
+            grid: { borderColor: '#edf2ee', strokeDashArray: 4 },
+            legend: { position: 'top', horizontalAlign: 'left', markers: { radius: 12 } },
+            tooltip: { y: { formatter: function (v) { return v + ' record(s)'; } } }
+        };
+        new ApexCharts(document.querySelector('#chartSubmission'), subOptions).render();
+
+        var mixValues = [@Model.CertTotal, @Model.FactoryTotal, @Model.LegalTotal];
+        var mixMax = Math.max.apply(null, mixValues.concat([1]));
+        var mixOptions = {
+            chart: { type: 'bar', height: 300, toolbar: { show: false }, fontFamily: 'PublicSans, Calibri, sans-serif' },
+            series: [{ name: 'Records', data: mixValues }],
+            xaxis: { categories: ['Certificates', 'Factory Act', 'Legal Act'], axisBorder: { show: false }, axisTicks: { show: false } },
+            yaxis: { max: mixMax + Math.ceil(mixMax * 0.2) + 1, forceNiceScale: true },
+            colors: ['#0f766e'],
+            plotOptions: { bar: { borderRadius: 8, columnWidth: '42%', distributed: true } },
+            dataLabels: { enabled: true, style: { fontWeight: 700 } },
+            grid: { borderColor: '#edf2ee', strokeDashArray: 4 },
+            legend: { show: false },
+            tooltip: { y: { formatter: function (v) { return v + ' record(s)'; } } }
+        };
+        new ApexCharts(document.querySelector('#chartMix'), mixOptions).render();
+    })();
+</script>
+}

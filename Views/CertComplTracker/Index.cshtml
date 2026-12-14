@@ -1,32 +1,53 @@
-@model IEnumerable<Class_certi_comp_tracker>
+﻿@model IEnumerable<Class_certi_comp_tracker>
 
 @{
     ViewData["Title"] = "Certificate Compliance Tracker";
     Layout = "~/Views/Shared/_Layout.cshtml";
+    var active = (ViewBag.StatusFilter as string ?? "all").ToLowerInvariant();
+    var label = ViewBag.StatusLabel as string ?? "All";
+    var total = Model?.Count() ?? 0;
+    Func<string, string> cls = s => active == s ? "cert-filter-btn active" : "cert-filter-btn";
 }
 
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+<style>
+    .cert-filter-bar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin: 0 0 14px 0; }
+    .cert-filter-label { font-size:.8rem; font-weight:700; color:#5f6f65; text-transform:uppercase; letter-spacing:.04em; margin-right:4px; }
+    .cert-filter-btn {
+        display:inline-flex; align-items:center; gap:8px; padding:8px 14px; border-radius:999px;
+        border:1px solid #dbe7df; background:#fff; color:#2f4a3d; text-decoration:none; font-size:.84rem; font-weight:700;
+        transition: all .15s ease;
+    }
+    .cert-filter-btn:hover { background:#f3f9f6; color:#14553a; border-color:#b9d7c8; }
+    .cert-filter-btn.active { background:#1a7a52; color:#fff; border-color:#1a7a52; box-shadow:0 4px 10px rgba(26,122,82,.18); }
+    .cert-filter-btn .dot { width:8px; height:8px; border-radius:50%; display:inline-block; }
+    .cert-filter-meta { margin-left:auto; font-size:.82rem; color:#6b7c72; }
+    .cert-filter-meta strong { color:#184230; }
+</style>
 
-    <h3 class="page-title mb-0">
-        Certificate Compliance Tracker
-    </h3>
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+    <div>
+        <h3 class="page-title mb-0">Certificate Compliance Tracker</h3>
+        <div style="font-size:.82rem; color:#6b7c72; margin-top:6px;">Showing: <strong style="color:#184230;">@label</strong></div>
+    </div>
 
     <div class="d-flex align-items-center gap-2">
-
-        <a href="@Url.Action("Create", "CertComplTracker")"
-           class="btn btn-custom btn-add-new">
-            Add New
-        </a>
-
-        <a href="@Url.Action("Download", "CertComplTracker")"
-           class="btn btn-primary"
-           style="display: inline-flex; align-items: center; gap: 5px;">
+        <a href="@Url.Action("Create", "CertComplTracker")" class="btn btn-custom btn-add-new">Add New</a>
+        <a href="@Url.Action("Download", "CertComplTracker")" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 5px;">
             <i class="bi bi-download"></i> Download
         </a>
-
     </div>
-    <div id="groups-table"></div>
 </div>
+
+<div class="cert-filter-bar">
+    <span class="cert-filter-label">Filter</span>
+    <a class="@cls("all")" href="@Url.Action("Index", "CertComplTracker", new { status = "all" })">All</a>
+    <a class="@cls("overdue")" href="@Url.Action("Index", "CertComplTracker", new { status = "overdue" })"><span class="dot" style="background:#e05252;"></span>Overdue</a>
+    <a class="@cls("due")" href="@Url.Action("Index", "CertComplTracker", new { status = "due" })"><span class="dot" style="background:#f2a93b;"></span>Due soon (30 days)</a>
+    <a class="@cls("healthy")" href="@Url.Action("Index", "CertComplTracker", new { status = "healthy" })"><span class="dot" style="background:#1f9d63;"></span>Healthy</a>
+    <span class="cert-filter-meta"><strong>@total</strong> record(s)</span>
+</div>
+
+<div id="groups-table"></div>
 @Html.AntiForgeryToken()
 
 @using Newtonsoft.Json
@@ -117,7 +138,7 @@
                                 "success"
                             ).then(function () {
                                 // Refresh the list after the user closes the message
-                                window.location.href = '@Url.Action("Index", "CertComplTracker")';
+                                window.location.href = '@Url.Action("Index", "CertComplTracker", new { status = ViewBag.StatusFilter ?? "all" })';
                             });
 
                         }
