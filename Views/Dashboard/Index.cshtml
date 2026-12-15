@@ -5,10 +5,11 @@
     Layout = "~/Views/Shared/_Layout.cshtml";
 
     var totalDueAttention = Model.CertOverdue + Model.CertDueSoon + Model.FactoryOverdue + Model.FactoryDueSoon + Model.LegalOverdue + Model.LegalDueSoon;
-    var overallRecords = Model.CertTotal + Model.FactoryTotal + Model.LegalTotal;
-    var overallSubmitted = Model.FactorySubmitted + Model.LegalSubmitted;
-    var overallPending = Model.FactoryPending + Model.LegalPending;
-    var complianceRate = overallRecords == 0 ? 0 : (int)System.Math.Round((overallSubmitted * 100.0) / System.Math.Max(1, Model.FactoryTotal + Model.LegalTotal));
+    var overallRecords = Model.CertTotal + Model.FactoryRecordCount + Model.LegalRecordCount;
+    var overallSubmitted = Model.FactoryEntrySubmitted + Model.LegalMonthSubmitted;
+    var overallPending = Model.FactoryEntryPending + Model.LegalMonthPending;
+    var totalSubmissions = Model.FactoryEntryTotal + Model.LegalMonthTotal;
+    var complianceRate = totalSubmissions == 0 ? 0 : (int)System.Math.Round((overallSubmitted * 100.0) / totalSubmissions);
 }
 
 <style>
@@ -204,6 +205,32 @@
     </div>
 </div>
 
+<div class="panel section-gap" style="padding:14px 18px;">
+    <form method="get" action="@Url.Action("Index","Dashboard")" class="d-flex align-items-end gap-3 flex-wrap">
+        <div>
+            <label for="finYear" style="display:block; font-size:.74rem; font-weight:700; color:#5f6f65; text-transform:uppercase; letter-spacing:.04em; margin-bottom:6px;">Financial Year</label>
+            <select id="finYear" name="finYear" class="form-select" style="min-width:180px; border-color:#d7e7dd;">
+                @foreach (var fy in Model.AvailableFinYears)
+                {
+                    if (string.Equals(fy, Model.SelectedFinYear, System.StringComparison.OrdinalIgnoreCase))
+                    {
+                        <option value="@fy" selected="selected">@fy</option>
+                    }
+                    else
+                    {
+                        <option value="@fy">@fy</option>
+                    }
+                }
+            </select>
+        </div>
+        <div>
+            <button type="submit" class="btn btn-custom btn-add-new" style="min-width:110px;">Apply</button>
+        </div>
+        <div style="font-size:.84rem; color:#6b7c72; padding-bottom:8px;">
+            Showing factory/legal data for <strong style="color:#184230;">FY @Model.SelectedFinYear</strong>. Certificate tracker is shown overall.
+        </div>
+    </form>
+</div>
 <div class="row g-3 section-gap">
     <div class="col-12 col-sm-6 col-xl-3">
         <div class="kpi-card">
@@ -215,7 +242,7 @@
                 <div class="kpi-icon" style="background:#ecfbf4; color:#17925a;"><i class="bi bi-patch-check-fill"></i></div>
             </div>
             <div class="kpi-note">
-                <span class="bad">@Model.CertOverdue overdue</span> &nbsp;·&nbsp; <span class="warn">@Model.CertDueSoon due soon</span>
+                <a class="kpi-link bad" href="@Url.Action("Index", "CertComplTracker", new { status = "overdue" })">@Model.CertOverdue overdue</a> &nbsp;·&nbsp; <a class="kpi-link warn" href="@Url.Action("Index", "CertComplTracker", new { status = "due" })">@Model.CertDueSoon due soon</a>
             </div>
         </div>
     </div>
@@ -223,13 +250,14 @@
         <div class="kpi-card">
             <div class="kpi-top">
                 <div>
-                    <div class="kpi-label">Factory act records</div>
-                    <div class="kpi-value">@Model.FactoryTotal</div>
+                    <div class="kpi-label">Factory Act (FY entries)</div>
+                    <div class="kpi-value">@Model.FactoryEntryTotal</div>
                 </div>
                 <div class="kpi-icon" style="background:#eef4ff; color:#2f6fed;"><i class="bi bi-buildings-fill"></i></div>
             </div>
             <div class="kpi-note">
-                <span class="good">@Model.FactorySubmitted submitted</span> &nbsp;·&nbsp; <span class="warn">@Model.FactoryPending pending</span>
+                <span class="good">@Model.FactoryEntrySubmitted submitted</span> &nbsp;·&nbsp; <span class="warn">@Model.FactoryEntryPending pending</span>
+                <div style="margin-top:4px; color:#6b7c72;">@Model.FactoryRecordCount requirement row(s)</div>
             </div>
         </div>
     </div>
@@ -237,13 +265,14 @@
         <div class="kpi-card">
             <div class="kpi-top">
                 <div>
-                    <div class="kpi-label">Legal act records</div>
-                    <div class="kpi-value">@Model.LegalTotal</div>
+                    <div class="kpi-label">Legal Act (Month entries)</div>
+                    <div class="kpi-value">@Model.LegalMonthTotal</div>
                 </div>
                 <div class="kpi-icon" style="background:#f4f0ff; color:#7c5ce6;"><i class="bi bi-balance-scale"></i></div>
             </div>
             <div class="kpi-note">
-                <span class="good">@Model.LegalSubmitted submitted</span> &nbsp;·&nbsp; <span class="warn">@Model.LegalPending pending</span>
+                <span class="good">@Model.LegalMonthSubmitted submitted</span> &nbsp;·&nbsp; <span class="warn">@Model.LegalMonthPending pending</span>
+                <div style="margin-top:4px; color:#6b7c72;">@Model.LegalRecordCount record(s) · month-wise submission</div>
             </div>
         </div>
     </div>
@@ -264,7 +293,7 @@
 </div>
 
 <div class="row g-3 section-gap">
-    <div class="col-12 col-lg-4">
+    <div class="col-12 col-md-4">
         <div class="panel">
             <div class="panel-header">
                 <div>
@@ -283,36 +312,28 @@
             </div>
         </div>
     </div>
-    <div class="col-12 col-lg-4">
+    <div class="col-12 col-md-8">
         <div class="panel">
             <div class="panel-header">
                 <div>
-                    <h3 class="panel-title">Submission status</h3>
-                    <div class="panel-sub">Factory and legal act record progress</div>
+                    <h3 class="panel-title">Legal Act - Month-wise submission (FY @Model.SelectedFinYear)</h3>
+                    <div class="panel-sub">Each month shows submission status and number of records entered. Click a bar to open that month.</div>
                 </div>
+                <span class="pill pill-module">Legal</span>
             </div>
             <div class="panel-body">
-                <div id="chartSubmission" style="min-height: 290px;"></div>
-            </div>
-        </div>
-    </div>
-    <div class="col-12 col-lg-4">
-        <div class="panel">
-            <div class="panel-header">
-                <div>
-                    <h3 class="panel-title">Module coverage</h3>
-                    <div class="panel-sub">Where your compliance records sit</div>
+                <div id="chartLegalMonthly" style="min-height: 320px;"></div>
+                <div style="display:flex; gap:14px; flex-wrap:wrap; margin-top:8px; font-size:.8rem; color:#5f6f65;">
+                    <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#1f9d63;margin-right:6px;"></span>Submitted</span>
+                    <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#f2a93b;margin-right:6px;"></span>Pending (saved, not submitted)</span>
+                    <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#d7e3dc;margin-right:6px;"></span>Not entered</span>
                 </div>
-            </div>
-            <div class="panel-body">
-                <div id="chartMix" style="min-height: 290px;"></div>
             </div>
         </div>
     </div>
 </div>
-
 <div class="row g-3 section-gap">
-    <div class="col-12 col-xl-7">
+    <div class="col-12 col-md-8">
         <div class="panel">
             <div class="panel-header">
                 <div>
@@ -362,7 +383,7 @@
             </div>
         </div>
     </div>
-    <div class="col-12 col-xl-5">
+    <div class="col-12 col-md-4">
         <div class="panel">
             <div class="panel-header">
                 <div>
@@ -411,9 +432,8 @@
         </div>
     </div>
 </div>
-
 <div class="row g-3">
-    <div class="col-12 col-lg-8">
+    <div class="col-12 col-md-8">
         <div class="panel">
             <div class="panel-header">
                 <div>
@@ -465,7 +485,7 @@
             </div>
         </div>
     </div>
-    <div class="col-12 col-lg-4">
+    <div class="col-12 col-md-4">
         <div class="panel">
             <div class="panel-header">
                 <div>
@@ -548,37 +568,61 @@
         certChart.render();
         document.querySelector('#chartCert').style.cursor = certTotal === 0 ? 'default' : 'pointer';
 
-        var subOptions = {
-            chart: { type: 'bar', height: 300, stacked: true, toolbar: { show: false }, fontFamily: 'PublicSans, Calibri, sans-serif' },
-            series: [
-                { name: 'Submitted', data: [@Model.FactorySubmitted, @Model.LegalSubmitted] },
-                { name: 'Pending', data: [@Model.FactoryPending, @Model.LegalPending] }
-            ],
-            xaxis: { categories: ['Factory Act', 'Legal Act'], axisBorder: { show: false }, axisTicks: { show: false } },
-            colors: ['#1f9d63', '#f2a93b'],
-            plotOptions: { bar: { borderRadius: 8, columnWidth: '38%' } },
-            dataLabels: { enabled: false },
-            grid: { borderColor: '#edf2ee', strokeDashArray: 4 },
-            legend: { position: 'top', horizontalAlign: 'left', markers: { radius: 12 } },
-            tooltip: { y: { formatter: function (v) { return v + ' record(s)'; } } }
-        };
-        new ApexCharts(document.querySelector('#chartSubmission'), subOptions).render();
 
-        var mixValues = [@Model.CertTotal, @Model.FactoryTotal, @Model.LegalTotal];
-        var mixMax = Math.max.apply(null, mixValues.concat([1]));
-        var mixOptions = {
-            chart: { type: 'bar', height: 300, toolbar: { show: false }, fontFamily: 'PublicSans, Calibri, sans-serif' },
-            series: [{ name: 'Records', data: mixValues }],
-            xaxis: { categories: ['Certificates', 'Factory Act', 'Legal Act'], axisBorder: { show: false }, axisTicks: { show: false } },
-            yaxis: { max: mixMax + Math.ceil(mixMax * 0.2) + 1, forceNiceScale: true },
-            colors: ['#0f766e'],
-            plotOptions: { bar: { borderRadius: 8, columnWidth: '42%', distributed: true } },
-            dataLabels: { enabled: true, style: { fontWeight: 700 } },
+        var legalMonthLabels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.LegalMonthWiseData.Select(x => x.label)));
+        var legalMonthCounts = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.LegalMonthWiseData.Select(x => x.recordCount)));
+        var legalMonthStatuses = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.LegalMonthWiseData.Select(x => x.status)));
+        var legalMonthColors = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.LegalMonthWiseData.Select(x => x.status == "Submitted" ? "#1f9d63" : (x.status == "Pending" ? "#f2a93b" : "#d7e3dc"))));
+        var legalMonthUrls = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.LegalMonthWiseData.Select(x => x.url)));
+
+        var legalMonthOptions = {
+            chart: {
+                type: 'bar',
+                height: 340,
+                toolbar: { show: false },
+                fontFamily: 'PublicSans, Calibri, sans-serif',
+                events: {
+                    dataPointSelection: function (event, chartContext, config) {
+                        var url = legalMonthUrls[config.dataPointIndex];
+                        if (url) window.location.href = url;
+                    }
+                }
+            },
+            series: [{ name: 'Records', data: legalMonthCounts }],
+            xaxis: {
+                categories: legalMonthLabels,
+                axisBorder: { show: false },
+                axisTicks: { show: false },
+                labels: { rotate: -45, style: { fontSize: '12px' } }
+            },
+            yaxis: { forceNiceScale: true, min: 0, decimalsInFloat: 0, title: { text: 'Record count' } },
+            colors: legalMonthColors,
+            plotOptions: { bar: { borderRadius: 6, columnWidth: '55%', distributed: true } },
+            dataLabels: {
+                enabled: true,
+                formatter: function (val) { return val > 0 ? val : ''; },
+                style: { fontSize: '11px', fontWeight: 700 }
+            },
             grid: { borderColor: '#edf2ee', strokeDashArray: 4 },
             legend: { show: false },
-            tooltip: { y: { formatter: function (v) { return v + ' record(s)'; } } }
+            tooltip: {
+                custom: function (_ref) {
+                    var series = _ref.series, seriesIndex = _ref.seriesIndex, dataPointIndex = _ref.dataPointIndex;
+                    var label = legalMonthLabels[dataPointIndex] || '';
+                    var count = series[seriesIndex][dataPointIndex] || 0;
+                    var status = legalMonthStatuses[dataPointIndex] || '';
+                    var color = legalMonthColors[dataPointIndex] || '#999';
+                    return '<div style="padding:10px 12px; font-size:12px;">'
+                        + '<div style="font-weight:700; margin-bottom:4px; color:#183c2a;">' + label + '</div>'
+                        + '<div><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + color + ';margin-right:6px;"></span>Status: <strong>' + status + '</strong></div>'
+                        + '<div style="margin-top:3px;">Records: <strong>' + count + '</strong></div>'
+                        + '<div style="margin-top:6px; color:#1a7a52; font-weight:700;">Click to open month entry</div>'
+                        + '</div>';
+                }
+            }
         };
-        new ApexCharts(document.querySelector('#chartMix'), mixOptions).render();
+        new ApexCharts(document.querySelector('#chartLegalMonthly'), legalMonthOptions).render();
+        document.querySelector('#chartLegalMonthly').style.cursor = 'pointer';
     })();
 </script>
 }
