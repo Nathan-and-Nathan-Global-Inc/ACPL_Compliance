@@ -56,7 +56,7 @@ namespace compliance.Controllers
             ViewBag.group_desc = _db.SelectAll<Class_group_master>()
                 .Where(t => t.del_status == false)
                 .ToList();
-            return View(new Class_factory_act_master { del_status = false });
+            return View(new Class_factory_act_master { del_status = false, is_renewal_appl = true });
         }
 
         // POST: /Factory Acts/Create

@@ -623,6 +623,26 @@ namespace compliance.Controllers
             }
         }
 
+        public List<Class_department> GetDeptList()
+        {
+            try
+            {
+                var st = HttpContext.Session.GetString("User");
+                Class_employees clsemp = JsonConvert.DeserializeObject<Class_employees>(st);
+                using (MasterRepository mr = new MasterRepository(_masterCrudClass, masterlogger))
+                {
+                    List<Class_department> lst = mr.DepartmentList().ToList();
+                    return lst;
+                }
+            }
+            catch (Exception ex)
+            {
+                // Handle error and log it
+                ElmahCore.ElmahExtensions.RaiseError(ex);
+                throw;
+            }
+        }
+
         [HttpGet]
         public IActionResult GetLegalActMasterList()
         {
@@ -721,6 +741,7 @@ namespace compliance.Controllers
                         next_due_date = child != null ? child.next_due_date : null,
 
                         responsibility = child != null ? child.responsibility : null,
+                        dept_slno = child != null ? child.dept_slno : (int?)null,
                         responsible_person = child != null ? child.responsible_person : null,
                         resp_Slno = child != null ? child.resp_Slno : (int?)null,
 

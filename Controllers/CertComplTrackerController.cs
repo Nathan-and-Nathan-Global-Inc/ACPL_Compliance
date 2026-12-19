@@ -99,13 +99,16 @@ namespace compliance.Controllers
             {
                 return NotFound();
             }
+            ViewBag.agency_desc = _db.SelectAll<Class_agency_master>()
+                .Where(t => t.del_status == false)
+                .ToList();
             return View(legalact);
         }
 
         // GET: /Legal Acts/Create
         public IActionResult Create()
         {
-            ViewBag.group_desc = _db.SelectAll<Class_group_master>()
+            ViewBag.agency_desc = _db.SelectAll<Class_agency_master>()
                 .Where(t => t.del_status == false)
                 .ToList();
             return View(new Class_certi_comp_tracker { del_status = false });
@@ -130,6 +133,9 @@ namespace compliance.Controllers
 
             if (!ModelState.IsValid)
             {
+                ViewBag.agency_desc = _db.SelectAll<Class_agency_master>()
+                .Where(t => t.del_status == false)
+                .ToList();
                 return View(model);
             }
 
@@ -158,8 +164,12 @@ namespace compliance.Controllers
                 }
 
                 if (!ModelState.IsValid)
+                {
+                    ViewBag.agency_desc = _db.SelectAll<Class_agency_master>()
+                .Where(t => t.del_status == false)
+                .ToList();
                     return View(model);
-
+                }
                 // Calculate due date on server
                 DateTime calibrationDate = DateTime.Parse(model.calib_donedt);
 
@@ -171,6 +181,18 @@ namespace compliance.Controllers
                     "Years" => calibrationDate.AddYears(model.freq_no).ToString("yyyy-MM-dd"),
                     _ => string.Empty
                 };
+                var agency = _db.SelectById<Class_agency_master>(model.agency_slno);
+                if (agency == null)
+                {
+                    ModelState.AddModelError("agency_slno", "Please select a valid agency");
+                    // reload your agency dropdown list here, the same way as in your GET Create
+                    ViewBag.agency_desc = _db.SelectAll<Class_agency_master>()
+                 .Where(t => t.del_status == false)
+                 .ToList();
+                    return View(model);
+                }
+
+                model.agency = agency.agency_desc;   // keeps the old text column filled
                 _db.AddNew<Class_certi_comp_tracker>(model);
                 TempData["msg"] = "Data Submitted";
                 return RedirectToAction(nameof(Index));
@@ -179,6 +201,9 @@ namespace compliance.Controllers
             {
                 _logger.LogError(ex, "Error creating group");
                 ModelState.AddModelError(string.Empty, "Error creating group");
+                ViewBag.agency_desc = _db.SelectAll<Class_agency_master>()
+                .Where(t => t.del_status == false)
+                .ToList();
                 return View(model);
             }
         }
@@ -187,7 +212,9 @@ namespace compliance.Controllers
         public IActionResult Edit(int sl)
         {
             var model = _db.SelectById<Class_certi_comp_tracker>(sl);
-
+            ViewBag.agency_desc = _db.SelectAll<Class_agency_master>()
+                .Where(t => t.del_status == false)
+                .ToList();
             if (model == null || model.del_status)
             {
                 return NotFound();
@@ -252,8 +279,12 @@ namespace compliance.Controllers
             }
 
             if (!ModelState.IsValid)
+            {
+                ViewBag.agency_desc = _db.SelectAll<Class_agency_master>()
+                .Where(t => t.del_status == false)
+                .ToList();
                 return View(model);
-
+            }
             try
             {
                 var existing = _db.SelectById<Class_certi_comp_tracker>(sl);
@@ -280,7 +311,18 @@ namespace compliance.Controllers
                     "Years" => calibrationDate.AddYears(model.freq_no).ToString("yyyy-MM-dd"),
                     _ => string.Empty
                 };
+                var agency = _db.SelectById<Class_agency_master>(model.agency_slno);
+                if (agency == null)
+                {
+                    ModelState.AddModelError("agency_slno", "Please select a valid agency");
+                    // reload your agency dropdown list here, the same way as in your GET Create
+                    ViewBag.agency_desc = _db.SelectAll<Class_agency_master>()
+                .Where(t => t.del_status == false)
+                .ToList();
+                    return View(model);
+                }
 
+                model.agency = agency.agency_desc;   // keeps the old text column filled
                 _db.Update<Class_certi_comp_tracker>(model);
 
                 TempData["msg"] = "Data Saved";
@@ -290,6 +332,9 @@ namespace compliance.Controllers
             {
                 _logger.LogError(ex, "Error updating certificate compliance record {sl}", sl);
                 ModelState.AddModelError(string.Empty, "Error updating certificate compliance record.");
+                ViewBag.agency_desc = _db.SelectAll<Class_agency_master>()
+                .Where(t => t.del_status == false)
+                .ToList();
                 return View(model);
             }
         }
@@ -399,10 +444,10 @@ namespace compliance.Controllers
                     if (ws == null)
                         return BadRequest("Excel worksheet not found.");
 
-                    const int headerRow = 6;
-                    const int firstDataRow = 7;
-                    const int firstColumn = 2;
-                    const int lastColumn = 9;
+                    const int headerRow = 4;
+                    const int firstDataRow = 5;
+                    const int firstColumn = 1;
+                    const int lastColumn = 8;
 
                     int templateLastRow = ws.Dimension?.End.Row ?? headerRow;
 
@@ -423,26 +468,28 @@ namespace compliance.Controllers
                         var item = records[i];
 
                         // B - SL.No
-                        ws.Cells[row, 2].Value = i + 1;
+                        ws.Cells[row, 1].Value = i + 1;
 
                         // C - Equipment Description
-                        ws.Cells[row, 3].Value = item.equipment;
+                        ws.Cells[row, 2].Value = item.equipment;
 
                         // D - Certificate Number
-                        ws.Cells[row, 4].Value = item.certificate_no;
+                        ws.Cells[row, 3].Value = item.certificate_no;
 
                         // E - Agency
-                        ws.Cells[row, 5].Value = item.agency;
+                        ws.Cells[row, 4].Value = item.agency;
 
                         // F - Frequency
-                        ws.Cells[row, 6].Value =
+                        ws.Cells[row, 5].Value =
                             $"{item.freq_no} {item.freq_desc}".Trim().ToUpperInvariant();
 
                         // G - Calibration Done On
-                        ws.Cells[row, 7].Value = ParseExcelDate(item.calib_donedt);
+                        ws.Cells[row, 6].Value = ParseExcelDate(item.calib_donedt);
+                        ws.Cells[row, 6].Style.Numberformat.Format = "dd-MM-yyyy";
 
                         // H - Due On
-                        ws.Cells[row, 8].Value = ParseExcelDate(item.calib_duedt);
+                        ws.Cells[row, 7].Value = ParseExcelDate(item.calib_duedt);
+                        ws.Cells[row, 7].Style.Numberformat.Format = "dd-MM-yyyy";
 
                         // I - Remarks
                         ws.Cells[row, 9].Value = item.remarks;

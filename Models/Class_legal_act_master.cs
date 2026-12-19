@@ -44,6 +44,8 @@ public class Class_legal_act_master : IDisposable
     public DateTime? effective_dt { get; set; }
 
     public bool del_status { get; set; }
+    [Display(Name = "Is renewal Applicable")]
+    public bool is_renewal_appl { get; set; } = true;
 
     #region IDisposable Support
 

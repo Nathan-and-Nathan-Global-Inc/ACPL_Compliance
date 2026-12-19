@@ -21,6 +21,7 @@ public class Class_certi_comp_tracker : IDisposable
     public string certificate_no { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Agency is required.")]
+    public int agency_slno { get; set; }
     [Display(Name = "Agency")]
     public string agency { get; set; } = string.Empty;
 

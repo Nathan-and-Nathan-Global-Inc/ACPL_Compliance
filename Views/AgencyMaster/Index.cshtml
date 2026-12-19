@@ -1,0 +1,89 @@
+@model IEnumerable<Class_agency_master>
+
+@{
+    ViewData["Title"] = "AgencyMaster";
+}
+
+<div class="container mt-3">
+    <h3 class="page-title">
+        Agency
+        <span class="mandatory-note">
+            <a href="@Url.Action("Create","AgencyMaster")" class="btn btn-custom btn-add-new">Add New</a>
+        </span>
+    </h3>
+
+    <div id="agency-table"></div>
+</div>
+
+@using Newtonsoft.Json
+<script>
+        chkresponse();
+    function chkresponse() {
+    var msg = '@TempData["msg"]';
+    if (msg == 'Data Submitted') {
+        showSubmitAlert();
+    }
+    else if (msg == 'Data Saved') {
+        showSaveAlert();
+    }
+    else if (msg == 'Data Deleted') {
+        showDeleteAlert();
+    }
+        else if (msg == 'AgencyInUse') {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Cannot Delete',
+            text: 'You cannot delete this Agency as it is already used in Certificate Compliance.',
+            confirmButtonText: 'OK'
+        });
+    }
+}
+    (function() {
+        var tableData = @Html.Raw(JsonConvert.SerializeObject(Model));
+
+        var table = new Tabulator("#agency-table", {
+            data: tableData,
+            layout: "fitColumns",
+            reactiveData: false,
+            placeholder: "No groups found",
+            pagination: true,
+            paginationSize: 10,
+            columns: [
+                // Edit icon first column
+                {
+                    title: "",
+                    field: "id",
+                    width: 60,
+                    hozAlign: "center",
+                    headerSort: false,
+                    formatter: function(cell) {
+                        var id = cell.getValue();
+                        var editUrl = '@Url.Action("Edit", "AgencyMaster")/' + id;
+                        return '<a href="' + editUrl + '" class="btn btn-link p-0" title="Edit">'
+                            + '<i class="bi bi-pencil-square edit-icon" style="font-size:1.1rem"></i>'
+                            + '</a>';
+                    }
+                },
+                // Hidden id column (for filtering/exports if needed)
+                { title: "Id", field: "id", visible: false },
+                { title: "Agency Description", field: "agency_desc", headerFilter: true },
+                // Delete icon last column
+                {
+                    title: "",
+                    field: "id",
+                    width: 60,
+                    hozAlign: "center",
+                    headerSort: false,
+                    formatter: function(cell) {
+                        var id = cell.getValue();
+                        var deleteUrl = '@Url.Action("Delete", "AgencyMaster")/' + id;
+                        return '<a href="' + deleteUrl + '" class="btn btn-link text-danger p-0" title="Delete">'
+                            + '<i class="bi bi-trash-fill delete-icon" style="font-size:1.1rem"></i>'
+                            + '</a>';
+                    }
+                }
+            ]
+        });
+
+    })();
+</script>

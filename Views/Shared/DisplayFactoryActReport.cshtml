@@ -28,6 +28,7 @@
                 <th>Responsible Person</th>
                 <th>Status</th>
                 <th>Remarks</th>
+                <th>File</th>
             </tr>
         </thead>
         <tbody>
@@ -52,6 +53,15 @@
                     <td>@item.responsible_person</td>
                     <td>@item.status</td>
                     <td>@item.remarks</td>
+                    <td>
+                        @if (!string.IsNullOrWhiteSpace(item.file_upload))
+                        {
+                            var shown = item.file_upload.Contains("_")
+                            ? item.file_upload.Substring(item.file_upload.IndexOf('_') + 1)
+                            : item.file_upload;
+                            <a href="@Url.Action("DownloadFile", "FactoryActTrans", new { filename = item.file_upload })" target="_blank">@shown</a>
+                        }
+                    </td>
                 </tr>
                 sno++;
             }

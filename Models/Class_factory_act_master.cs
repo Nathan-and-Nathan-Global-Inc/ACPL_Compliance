@@ -47,6 +47,8 @@ public class Class_factory_act_master : IDisposable
 
     [Display(Name = "Del Status")]
     public bool del_status { get; set; }
+    [Display(Name = "Is renewal Applicable")]
+    public bool is_renewal_appl { get; set; } = true;
 
     #region IDisposable Support
 

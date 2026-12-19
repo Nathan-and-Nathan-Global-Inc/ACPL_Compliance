@@ -164,6 +164,8 @@
             var hot = null;
             var employees = [];
             var employeeLookup = {};
+            var departments = [];
+            var departmentLookup = {};
 
             var allowedFileExtensions = @Html.Raw(ViewBag.AllowedFileExtensionsJson ?? "[]");
             var maxFileSizeBytes = @(ViewBag.MaxFileSizeBytes ?? 4194304);
@@ -431,6 +433,32 @@
                     }
                 });
             }
+             GetDept();
+
+            function GetDept() {
+                $.ajax({
+                    url: '@Url.Action("GetDeptList", "LegalActTrans")',
+                    type: 'GET',
+
+                    success: function (data) {
+                        departments = [];
+                        departmentLookup = {};
+
+                        $.each(data, function (index, value) {
+                            var name = (value.dept_name || '').trim();
+                            departments.push(name);
+                            departmentLookup[name] = value.dept_slno;
+                        });
+
+                        GetLegalActMaster();
+                    },
+
+                    error: function (xhr, status, error) {
+                        Swal.fire("Error", "Unable to load Departments: " + error, "error");
+                    }
+                });
+            }
+
 
             function GetLegalActMaster() {
                 $.ajax({
@@ -567,7 +595,12 @@
                         dateColumn(),      // 13 Valid Upto
                         dateColumn(),      // 14 Next Due Date
 
-                        { type: 'text' },  // 15 Responsibility
+                        {
+                            type: 'dropdown',
+                            source: departments,
+                            strict: true,
+                            allowInvalid: false
+                        },  ,  // 15 Responsibility
                         {
                             type: 'dropdown',
                             source: employees,
@@ -760,7 +793,7 @@
                     { index: 4, name: 'Rule / Section Applicable' },
                     { index: 5, name: 'Regulatory Body' },
                     { index: 6, name: 'Form Nos' },
-                    { index: 7, name: 'Frequency of Renewal' },
+                    { index: 7, name: 'Frequency of Renewal Unit' },
                     { index: 8, name: 'Frequency of Returns' },
                     { index: 9, name: 'Frequency of Entry / Submission' },
                     { index: 10, name: 'Frequency' },
@@ -849,6 +882,7 @@
                         valid_upto: row[13],
                         next_due_date: row[14],
                         responsibility: row[15],
+                        dept_slno: departmentLookup[row[15]] || null,
                         responsible_person: row[16],
 
                         // Employee ID
