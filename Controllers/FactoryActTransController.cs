@@ -13,6 +13,8 @@ using System.IO;
 using OfficeOpenXml;
 using OfficeOpenXml.Style;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.Configuration;
 
 namespace compliance.Controllers
@@ -118,6 +120,45 @@ namespace compliance.Controllers
                     {
                         success = false,
                         message = "Invalid submission status."
+                    });
+                }
+
+                // Financial Year: required, current or previous two only, one entry per year
+                if (string.IsNullOrWhiteSpace(model.fin_year))
+                {
+                    return BadRequest(new
+                    {
+                        success = false,
+                        message = "Please select the Financial Year."
+                    });
+                }
+
+                int curFyStart = DateTime.Today.Month >= 4 ? DateTime.Today.Year : DateTime.Today.Year - 1;
+                var allowedFy = new[]
+                {
+                    $"{curFyStart}-{curFyStart + 1}",
+                    $"{curFyStart - 1}-{curFyStart}",
+                    $"{curFyStart - 2}-{curFyStart - 1}"
+                };
+
+                if (!allowedFy.Contains(model.fin_year))
+                {
+                    return BadRequest(new
+                    {
+                        success = false,
+                        message = "Invalid Financial Year."
+                    });
+                }
+
+                var existingFyHeader = _db.GetDatabase()
+                    .FirstOrDefault<Class_factory_act_hdr>("WHERE fin_year = @0", model.fin_year);
+
+                if (existingFyHeader != null)
+                {
+                    return BadRequest(new
+                    {
+                        success = false,
+                        message = "Data already present for financial year " + model.fin_year
                     });
                 }
 
@@ -514,6 +555,87 @@ namespace compliance.Controllers
             }
         }
 
+        // ---------------- File upload (optional file per requirement row) ----------------
+        private string UploadFolder =>
+            Path.Combine(_env.ContentRootPath, "Uploads", "FactoryAct");
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult UploadFile(IFormFile file)
+        {
+            try
+            {
+                if (file == null || file.Length == 0)
+                {
+                    return BadRequest(new { success = false, message = "Please choose a file." });
+                }
+
+                if (file.Length > 10 * 1024 * 1024)
+                {
+                    return BadRequest(new { success = false, message = "File size must be 10 MB or less." });
+                }
+
+                string ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+                var allowed = new[] { ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".jpg", ".jpeg", ".png", ".zip" };
+
+                if (!allowed.Contains(ext))
+                {
+                    return BadRequest(new { success = false, message = "This file type is not allowed." });
+                }
+
+                // clean original name, keep it short (column is varchar(300))
+                string original = Path.GetFileNameWithoutExtension(file.FileName);
+                foreach (char ch in Path.GetInvalidFileNameChars())
+                {
+                    original = original.Replace(ch.ToString(), "");
+                }
+                original = original.Replace("_", " ").Trim();
+                if (original.Length == 0) original = "file";
+                if (original.Length > 150) original = original.Substring(0, 150);
+
+                string storedName = $"{DateTime.Now:yyyyMMddHHmmssfff}_{original}{ext}";
+
+                Directory.CreateDirectory(UploadFolder);
+
+                using (var stream = new FileStream(Path.Combine(UploadFolder, storedName), FileMode.Create))
+                {
+                    file.CopyTo(stream);
+                }
+
+                return Json(new { success = true, fileName = storedName });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error uploading Factory Act file");
+                return StatusCode(500, new { success = false, message = "Error while uploading the file." });
+            }
+        }
+
+        [HttpGet]
+        public IActionResult DownloadFile(string filename)
+        {
+            if (string.IsNullOrWhiteSpace(filename))
+            {
+                return NotFound();
+            }
+
+            // Path.GetFileName blocks any folder traversal
+            string safeName = Path.GetFileName(filename);
+            string fullPath = Path.Combine(UploadFolder, safeName);
+
+            if (!System.IO.File.Exists(fullPath))
+            {
+                return NotFound("File not found.");
+            }
+
+            int i = safeName.IndexOf('_');
+            string downloadName = i > -1 ? safeName.Substring(i + 1) : safeName;
+
+            new FileExtensionContentTypeProvider().TryGetContentType(safeName, out var contentType);
+
+            return PhysicalFile(fullPath, contentType ?? "application/octet-stream", downloadName);
+        }
+
         public List<Class_employees> GetEmployeesList()
         {
             try
@@ -523,6 +645,26 @@ namespace compliance.Controllers
                 using (MasterRepository mr = new MasterRepository(_masterCrudClass, masterlogger))
                 {
                     List<Class_employees> lst = mr.EmployeeList((int)clsemp.plant_slno).ToList();
+                    return lst;
+                }
+            }
+            catch (Exception ex)
+            {
+                // Handle error and log it
+                ElmahCore.ElmahExtensions.RaiseError(ex);
+                throw;
+            }
+        }
+
+        public List<Class_department> GetDeptList()
+        {
+            try
+            {
+                var st = HttpContext.Session.GetString("User");
+                Class_employees clsemp = JsonConvert.DeserializeObject<Class_employees>(st);
+                using (MasterRepository mr = new MasterRepository(_masterCrudClass, masterlogger))
+                {
+                    List<Class_department> lst = mr.DepartmentList().ToList();
                     return lst;
                 }
             }
@@ -599,11 +741,13 @@ namespace compliance.Controllers
                         next_due_date = child != null ? child.next_due_date : null,
 
                         responsibility = child != null ? child.responsibility : null,
+                        dept_slno = child != null ? child.dept_slno : (int?)null,
                         responsible_person = child != null ? child.responsible_person : null,
                         resp_Slno = child != null ? child.resp_Slno : (int?)null,
 
                         status = child != null ? child.status : null,
                         remarks = child != null ? child.remarks : null,
+                        file_upload = child != null ? child.file_upload : null,
 
                         submit_status = child != null ? child.submit_status : null,
 
@@ -672,6 +816,39 @@ namespace compliance.Controllers
             }
         }
 
+        // GET: /FactoryActTrans/CheckFinYear?fin_year=2026-2027
+        [HttpGet]
+        public IActionResult CheckFinYear(string fin_year)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(fin_year))
+                {
+                    return Json(new { exists = false });
+                }
+
+                var existing = _db.GetDatabase()
+                    .FirstOrDefault<Class_factory_act_hdr>("WHERE fin_year = @0", fin_year);
+
+                if (existing != null)
+                {
+                    return Json(new
+                    {
+                        exists = true,
+                        message = "Data already present for financial year " + fin_year + ". Opening it for editing.",
+                        id = existing.fact_act_hdr_slno
+                    });
+                }
+
+                return Json(new { exists = false });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error checking Factory Act financial year.");
+                return StatusCode(500, new { message = "Unable to check the financial year." });
+            }
+        }
+
         // GET: /FactoryActTrans/DownloadReport?sl=5
         [HttpGet]
         public IActionResult DownloadReport(int sl)
@@ -694,7 +871,7 @@ namespace compliance.Controllers
                 // Header values from appsettings.json
                 string formatNo = _config["FactoryActReport:FormatNo"] ?? "";
                 string formatRev = _config["FactoryActReport:FormatRevNo"] ?? "";
-                string formatRevDt = _config["FactoryActReport:FormatRevDate"] ?? "";                
+                string formatRevDt = _config["FactoryActReport:FormatRevDate"] ?? "";
 
                 string templatePath = Path.Combine(
                     _env.WebRootPath,

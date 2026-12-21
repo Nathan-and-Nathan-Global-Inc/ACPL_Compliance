@@ -131,7 +131,8 @@ namespace compliance.Controllers
                     responsibility = child.responsibility,
                     responsible_person = child.responsible_person,
                     status = child.status,
-                    remarks = child.remarks
+                    remarks = child.remarks,
+                    file_upload = child.file_upload
                 }
             ).ToList();
 

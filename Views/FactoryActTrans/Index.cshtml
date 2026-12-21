@@ -11,9 +11,8 @@
     <h3 class="page-title">
         Factory Act Requirements
 
-        <a href="javascript:void(0);"
-           class="btn btn-custom btn-add-new"
-           onclick="checkExistingFinancialYear()">
+        <a href="@Url.Action("Create", "FactoryActTrans")"
+           class="btn btn-custom btn-add-new">
             Add New
         </a>
     </h3>
@@ -45,8 +44,8 @@
     (function () {
 
         var tableData = @Html.Raw(
-                                                JsonConvert.SerializeObject(Model)
-                                );
+                                                                                                JsonConvert.SerializeObject(Model)
+                                                                );
 
         var table = new Tabulator("#factory-act-table", {
 
@@ -274,50 +273,6 @@
                             "error"
                         );
                     }
-                });
-            }
-        });
-    }
-
-    function checkExistingFinancialYear() {
-
-        $.ajax({
-            url: '@Url.Action("AddNew", "FactoryActTrans")',
-            type: 'GET',
-
-            success: function (response) {
-
-                if (response.exists) {
-
-                    Swal.fire({
-                        icon: 'warning',
-                        title: 'Data Already Present',
-                        text: response.message,
-                        confirmButtonText: 'OK'
-                    }).then((result) => {
-
-                        if (result.isConfirmed) {
-
-                            window.location.href =
-                                '@Url.Action("Edit", "FactoryActTrans")'
-                                + '?sl=' + response.id;
-                        }
-                    });
-
-                }
-                else {
-
-                    window.location.href = response.redirectUrl;
-
-                }
-            },
-
-            error: function () {
-
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Error',
-                    text: 'Unable to check the financial year.'
                 });
             }
         });

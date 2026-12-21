@@ -76,6 +76,8 @@ public class Class_factory_act_child : IDisposable
     public string submitted_dt { get; set; }
     public string submit_status { get; set; } = "N";
     public string fin_year { get; set; }
+    public int? dept_slno { get; set; }
+    public string? file_upload { get; set; }
 
     #region IDisposable Support
 

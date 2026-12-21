@@ -80,7 +80,7 @@
                                     <span asp-validation-for="legal_requirement" class="text-danger small"></span>
                                 </div>
 
-                                <div class="mb-0">
+                                <div class="mb-3">
                                     <div class="d-flex justify-content-between align-items-center mb-1">
                                         <label asp-for="compliance_rule_act_reference" class="form-label mandatory mb-0 fw-semibold">Compliance Rule / Act Reference</label>
                                         <span id="RulCharCount" class="char-counter">(0/500 chars allowed)</span>
@@ -92,6 +92,13 @@
                                               rows="3"
                                               placeholder="Enter applicable rule, section, or act reference..."></textarea>
                                     <span asp-validation-for="compliance_rule_act_reference" class="text-danger small"></span>
+                                </div>
+
+                                <div class="mb-0">
+                                    <div class="form-check">
+                                        <input asp-for="is_renewal_appl" class="form-check-input" id="is_renewal_appl" />
+                                        <label asp-for="is_renewal_appl" class="form-check-label fw-semibold"></label>
+                                    </div>
                                 </div>
                             </div>
 

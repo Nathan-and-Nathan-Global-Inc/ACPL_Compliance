@@ -35,8 +35,8 @@ public class Class_factory_act_report : IDisposable
     public string responsibility { get; set; }
     public string responsible_person { get; set; }
     public string remarks { get; set; }
-    
 
+    public string file_upload { get; set; }
     #region IDisposable Support
 
     private bool disposedValue;

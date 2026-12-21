@@ -95,9 +95,14 @@
                                     <div class="col-sm-6">
                                         <div class="d-flex justify-content-between align-items-center mb-1">
                                             <label asp-for="agency" class="form-label mandatory mb-0 fw-semibold">Agency</label>
-                                            <span id="AgencyCharCount" class="char-counter">(0/100)</span>
                                         </div>
-                                        <input asp-for="agency" class="form-control" id="agency" maxlength="100" placeholder="Enter calibration agency" />
+                                        <select asp-for="agency_slno"
+                                                class="form-select myselect mandatory-field"
+                                                data-display-name="Agency"
+                                                id="agency_desc"
+                                                asp-items="@(new SelectList(ViewBag.agency_desc, "id", "agency_desc"))">
+                                            <option value="0" selected>Select..</option>
+                                        </select>
                                         <span asp-validation-for="agency" class="text-danger small"></span>
                                     </div>
                                 </div>
@@ -272,12 +277,16 @@
 
                     var lastDay = new Date(targetYear, targetMonth + 1, 0).getDate();
                     dueDate = new Date(targetYear, targetMonth, Math.min(day, lastDay));
+                    // due is the day before the anniversary (18-10-2026 + 1 month = 17-11-2026)
+                    dueDate.setDate(dueDate.getDate() - 1);
                     break;
 
                 case "Years":
                     var targetYear = dueDate.getFullYear() + freqNo;
                     var lastDay = new Date(targetYear, dueDate.getMonth() + 1, 0).getDate();
                     dueDate = new Date(targetYear, dueDate.getMonth(), Math.min(day, lastDay));
+                    // due is the day before the anniversary (18-10-2026 + 1 year = 17-10-2027)
+                    dueDate.setDate(dueDate.getDate() - 1);
                     break;
             }
 

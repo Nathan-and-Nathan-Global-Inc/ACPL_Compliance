@@ -139,6 +139,7 @@ public class Class_legal_act_child : IDisposable
 
     [Display(Name = "Month")]
     public string month { get; set; }
+    public int? dept_slno { get; set; }
 
     #region IDisposable Support
 

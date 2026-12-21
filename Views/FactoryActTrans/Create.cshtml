@@ -61,19 +61,23 @@
         <div class="card-body p-4">
             <form asp-action="Create" method="post" id="group-form">
                 @Html.AntiForgeryToken()
-                
+
                 <!-- Header Metadata -->
-                <div class="meta-box">                    
+                <div class="meta-box">
                     <div class="row g-3 align-items-end">
                         <div class="col-md-2 col-sm-6">
-                            <label for="fin_year" class="form-label fw-semibold text-muted mb-1">Financial Year</label>
-                            <input type="text"
-                                   id="fin_year"
-                                   name="fin_year"
-                                   class="form-control bg-light text-muted"
-                                   value="@Model.fin_year"
-                                   readonly
-                                   aria-disabled="true" />
+                            <label for="fin_year" class="form-label mandatory fw-semibold text-muted mb-1">Financial Year</label>
+                            @{
+                                int fyStart = DateTime.Today.Month >= 4 ? DateTime.Today.Year : DateTime.Today.Year - 1;
+                            }
+                            <select id="fin_year" name="fin_year" class="form-select">
+                                <option value="" selected>Select</option>
+                                @for (int i = 0; i < 3; i++)
+                                {
+                                    string fy = (fyStart - i) + "-" + (fyStart - i + 1);
+                                    <option value="@fy">@fy</option>
+                                }
+                            </select>
                         </div>
 
                         <div class="col-md-3 col-sm-6">
@@ -122,24 +126,35 @@
     <script>
         $(document).ready(function () {
 
-            // Set current Financial Year (April - March)
-            function setFinancialYear() {
-                var today = new Date();
-                var year = today.getFullYear();
-                var month = today.getMonth() + 1;
+            // If data already exists for the chosen Financial Year, go to Edit
+            $('#fin_year').on('change', function () {
+                var fy = $(this).val();
+                if (!fy) return;
 
-                var startYear = month >= 4 ? year : year - 1;
-                var endYear = startYear + 1;
+                $.ajax({
+                    url: '@Url.Action("CheckFinYear", "FactoryActTrans")',
+                    type: 'GET',
+                    data: { fin_year: fy },
+                    success: function (res) {
+                        if (res && res.exists) {
+                            Swal.fire({
+                                icon: 'warning',
+                                title: 'Data Already Present',
+                                text: res.message,
+                                confirmButtonText: 'OK',
+                                allowOutsideClick: false
+                            }).then(function () {
+                                window.location.href =
+                                    '@Url.Action("Edit", "FactoryActTrans")' + '?sl=' + res.id;
+                            });
+                        }
+                    },
+                    error: function () {
+                        Swal.fire('Error', 'Unable to check the financial year.', 'error');
+                    }
+                });
+            });
 
-                var financialYear = startYear + '-' + endYear;
-
-                // Preserve existing financial year during Edit
-                if (!$('#fin_year').val()) {
-                    $('#fin_year').val(financialYear);
-                }
-            }
-
-            setFinancialYear();
 
             var hot = null;
 
@@ -154,6 +169,8 @@
 
             var employees = [];
             var employeeLookup = {};
+            var departments = [];
+            var departmentLookup = {};
 
             GetEmployees();
 
@@ -179,6 +196,33 @@
                     }
                 });
             }
+
+            GetDept();
+
+            function GetDept() {
+                $.ajax({
+                    url: '@Url.Action("GetDeptList", "LegalActTrans")',
+                    type: 'GET',
+
+                    success: function (data) {
+                        departments = [];
+                        departmentLookup = {};
+
+                        $.each(data, function (index, value) {
+                            var name = (value.dept_name || '').trim();
+                            departments.push(name);
+                            departmentLookup[name] = value.dept_slno;
+                        });
+
+                        GetFactoryActMaster();
+                    },
+
+                    error: function (xhr, status, error) {
+                        Swal.fire("Error", "Unable to load Departments: " + error, "error");
+                    }
+                });
+            }
+
 
             function GetFactoryActMaster() {
                 $.ajax({
@@ -207,7 +251,8 @@
                                 null,  // Responsible Person
                                 null,  // Status
                                 null,  // Remarks
-                                value.factory_act_slno // Hidden Factory Act ID
+                                value.factory_act_slno, // Hidden Factory Act ID
+                                null   // File (optional)
                             ]);
                         });
 
@@ -215,6 +260,91 @@
                     },
                     error: function (xhr, status, error) {
                         Swal.fire("Error", "Unable to load Factory Act master records: " + error, "error");
+                    }
+                });
+            }
+
+            // -----------------------------------------
+            // FILE UPLOAD CELL (optional) - same look as the Legal Act upload cells
+            // -----------------------------------------
+            var FILE_COL = 16;
+
+            // stored name is "<timestamp>_<original name>" - show only the original name
+            function displayFileName(stored) {
+                stored = stored || '';
+                var i = stored.indexOf('_');
+                return i > -1 ? stored.substring(i + 1) : stored;
+            }
+
+            function fileUploadRenderer(instance, td, row, col, prop, value, cellProperties) {
+
+                Handsontable.renderers.TextRenderer.apply(this, arguments);
+                td.innerHTML = '';
+
+                if (value) {
+                    var link = document.createElement('a');
+                    link.href = '@Url.Action("DownloadFile", "FactoryActTrans")?filename=' + encodeURIComponent(value);
+                    link.target = '_blank';
+                    link.innerText = displayFileName(value);
+                    td.appendChild(link);
+
+                    var removeBtn = document.createElement('button');
+                    removeBtn.type = 'button';
+                    removeBtn.innerText = 'Remove';
+                    removeBtn.style.marginLeft = '10px';
+                    removeBtn.onclick = function () {
+                        instance.setDataAtCell(row, FILE_COL, null, 'file');
+                    };
+                    td.appendChild(removeBtn);
+                    return;
+                }
+
+                var input = document.createElement('input');
+                input.type = 'file';
+                input.accept = '.pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.zip';
+                input.title = 'Upload file';
+                input.onchange = function () {
+                    uploadFactoryFile(instance, row, input);
+                };
+                td.appendChild(input);
+            }
+
+            function uploadFactoryFile(instance, row, input) {
+                var file = input.files[0];
+                if (!file) return;
+
+                if (file.size > 10 * 1024 * 1024) {
+                    Swal.fire("File Too Large", "Maximum file size is 10 MB.", "warning");
+                    input.value = '';
+                    return;
+                }
+
+                var fd = new FormData();
+                fd.append('file', file);
+
+                $.ajax({
+                    url: '@Url.Action("UploadFile", "FactoryActTrans")',
+                    type: 'POST',
+                    data: fd,
+                    processData: false,
+                    contentType: false,
+                    headers: {
+                        'RequestVerificationToken':
+                            $('input[name="__RequestVerificationToken"]').val()
+                    },
+                    success: function (res) {
+                        if (res.success) {
+                            instance.setDataAtCell(row, FILE_COL, res.fileName, 'file');
+                        } else {
+                            input.value = '';
+                            Swal.fire("Error", res.message || "File upload failed.", "error");
+                        }
+                    },
+                    error: function (xhr) {
+                        input.value = '';
+                        var msg = (xhr.responseJSON && xhr.responseJSON.message)
+                            ? xhr.responseJSON.message : "File upload failed.";
+                        Swal.fire("Error", msg, "error");
                     }
                 });
             }
@@ -231,7 +361,7 @@
                     height: 500,
                     colWidths: [
                         300, 300, 300, 400, 100, 200, 160,
-                        130, 130, 130, 250, 220, 220, 150, 200, 0.1
+                        130, 130, 130, 250, 220, 220, 150, 200, 0.1, 200
                     ],
                     colHeaders: [
                         'Legal Requirement',
@@ -239,7 +369,7 @@
                         'Compliance Approving Authority',
                         'Name of the Appointed / Designated Competent Person',
                         "<span class='mandatory'>Form Nos</span>",
-                        "<span class='mandatory'>Frequency of Renewal</span>",
+                        "<span class='mandatory'>Frequency of Renewal Unit</span>",
                         "<span class='mandatory'>Frequency</span>",
                         "<span class='mandatory'>Date of Filing</span>",
                         "<span class='mandatory'>Valid From</span>",
@@ -249,7 +379,8 @@
                         "<span class='mandatory'>Responsible Person</span>",
                         "<span class='mandatory'>Status</span>",
                         'Remarks',
-                        'Factory act hdr slno'
+                        'Factory act hdr slno',
+                        'File'
                     ],
                     columns: [
                         { type: 'text', readOnly: true },
@@ -291,11 +422,14 @@
                                 numberOfMonths: 1
                             }
                         },
-                        { type: 'text' },
-                        { type: 'dropdown', source: employees },
+                        { type: 'dropdown', source: departments,strict: true,
+                            allowInvalid: false },
+                        { type: 'dropdown', source: employees,strict: true,
+                            allowInvalid: false },
                         { type: 'dropdown', source: ['Pending', 'InProgress', 'Completed'] },
                         { type: 'text' },
-                        { type: 'text' }
+                        { type: 'text' },
+                        { renderer: fileUploadRenderer, readOnly: true }
                     ],
                     // Frequency (column 6): block non-digit keystrokes while typing
                     beforeKeyDown: function (e) {
@@ -463,6 +597,11 @@
             }
 
             function saveFactoryAct(status) {
+                if (!$('#fin_year').val()) {
+                    Swal.fire("Warning", "Please select the Financial Year.", "warning");
+                    return;
+                }
+
                 var children = [];
                 var data = hot.getData();
 
@@ -527,9 +666,12 @@
                         valid_upto: row[9],
                         next_due_date: row[10],
                         responsibility: row[11],
+                        dept_slno: departmentLookup[row[11]] || null,
                         responsible_person: row[12],
+                        resp_Slno: employeeLookup[row[12]] || null,
                         status: row[13],
                         remarks: row[14],
+                        file_upload: row[16] || null,
                         factory_act_slno: row[15],
                         submit_status: status
                     });
