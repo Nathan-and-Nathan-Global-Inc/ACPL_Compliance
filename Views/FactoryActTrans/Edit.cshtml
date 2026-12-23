@@ -45,6 +45,26 @@
         overflow: hidden;
         background-color: #ffffff;
     }
+
+    .row-frozen {
+        background-color: #f1f5f9 !important;
+        color: #64748b !important;
+    }
+
+    /* rows whose master has "Is Renewal Applicable" ticked */
+    .handsontable td.row-renewal {
+        background-color: #fff6d6;
+    }
+
+    .legend-box {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        border: 1px solid #cbd5e1;
+        border-radius: 3px;
+        vertical-align: middle;
+        margin-right: 4px;
+    }
 </style>
 
 <div class="container-fluid py-3">
@@ -110,6 +130,25 @@
 
                 <!-- Requirements Grid -->
                 <div class="section-title">Factory Act Requirement Schedule</div>
+                <div class="alert alert-light border small py-2 mb-3">
+                    <div class="mb-2">
+                        <strong>Note:</strong>
+                    </div>
+
+                    <div class="mb-2">
+                        <span class="legend-box" style="background-color:#fff6d6;"></span>
+                        Highlighted rows are <strong>Renewal Applicable</strong>.
+                    </div>
+
+                    <div class="mb-2">
+                        Rows without highlight are not renewal applicable, so Frequency of Renewal Unit, Frequency, Valid From and Valid Upto are not mandatory for them.
+                    </div>
+
+                    <div>
+                        <span class="legend-box ms-2" style="background-color:#f1f5f9;"></span>
+                        Grey cells are frozen and cannot be edited.
+                    </div>
+                </div>
                 <div class="grid-wrapper mb-4">
                     <div id="hot"></div>
                 </div>
@@ -118,27 +157,28 @@
                 <div class="d-flex justify-content-end gap-2">
                     <a asp-action="Index" class="btn btn-secondary btn-list px-4">List</a>
 
-                    @if (Model.submit_status != "Y")
-                    {
-                        <button type="button"
-                                class="btn btn-warning btn-save px-4"
-                                id="save-btn">
-                            Save
-                        </button>
-
-                        <button type="button"
-                                class="btn btn-primary btn-submit px-4"
-                                id="submit-btn">
-                            Submit
-                        </button>
+                    @{
+                        bool hideButtons = ViewBag.HideSubmitButton == true;
                     }
-                    else
+
+                    @if (!hideButtons)
                     {
-                        <button type="button"
-                                class="btn btn-warning btn-save px-4"
-                                disabled>
-                            Save
-                        </button>
+                        @if (Model.submit_status != "Y")
+                        {
+                            <button type="button"
+                                    class="btn btn-warning btn-save px-4"
+                                    id="save-btn">
+                                Save
+                            </button>
+                        }
+                        else
+                        {
+                            <button type="button"
+                                    class="btn btn-warning btn-save px-4"
+                                    disabled>
+                                Save
+                            </button>
+                        }
 
                         <button type="button"
                                 class="btn btn-primary btn-submit px-4"
@@ -180,11 +220,126 @@
             }
 
             setFinancialYear();
+                    function applyFactoryActValidFromDatePickerRange() {
 
+            if (!hot) return;
+
+            var fy = $('#fin_year').val();
+            var parts = (fy || '').split('-');
+
+            var range = null;
+
+            if (parts.length === 2) {
+                var startYear = parseInt(parts[0], 10);
+                var endYear = parseInt(parts[1], 10);
+
+                if (!isNaN(startYear) && !isNaN(endYear)) {
+                    range = {
+                        minDate: new Date(startYear, 3, 1),
+                        maxDate: new Date(endYear, 2, 31)
+                    };
+                }
+            }
+
+            for (var row = 0; row < hot.countRows(); row++) {
+
+                var factoryActId = hot.getDataAtCell(row, 15);
+
+                var datePickerConfig = {
+                    firstDay: 1,
+                    format: 'DD-MM-YYYY',
+                    showWeekNumber: true,
+                    numberOfMonths: 1
+                };
+
+                // Apply FY range only for renewal-applicable rows
+                if (renewalMap[factoryActId] !== false && range) {
+                    datePickerConfig.minDate = range.minDate;
+                    datePickerConfig.maxDate = range.maxDate;
+                }
+
+                // Valid From is column index 8
+                hot.setCellMeta(row, 8, 'datePickerConfig', datePickerConfig);
+            }
+
+            hot.render();
+        }
+                            function getFactoryFyDateRange() {
+            var fy = $('#fin_year').val();
+            var parts = (fy || '').split('-');
+
+            if (parts.length !== 2) return null;
+
+            var startYear = parseInt(parts[0], 10);
+            var endYear = parseInt(parts[1], 10);
+
+            if (isNaN(startYear) || isNaN(endYear)) return null;
+
+            return {
+                minDate: new Date(startYear, 3, 1),  // 01-Apr
+                maxDate: new Date(endYear, 2, 31)   // 31-Mar
+            };
+        }
+
+        function parseFactoryDate(value) {
+            if (!value) return null;
+
+            if (value instanceof Date) {
+                return new Date(
+                    value.getFullYear(),
+                    value.getMonth(),
+                    value.getDate()
+                );
+            }
+
+            var str = String(value).trim();
+            var parts = str.split(/[-/]/);
+
+            if (parts.length !== 3) return null;
+
+            var year, month, day;
+
+            if (parts[0].length === 4) {
+                year = parseInt(parts[0], 10);
+                month = parseInt(parts[1], 10);
+                day = parseInt(parts[2], 10);
+            } else {
+                day = parseInt(parts[0], 10);
+                month = parseInt(parts[1], 10);
+                year = parseInt(parts[2], 10);
+            }
+
+            if (!year || !month || !day) return null;
+
+            var date = new Date(year, month - 1, day);
+
+            // Reject invalid calendar dates such as 31-02-2026
+            if (date.getFullYear() !== year ||
+                date.getMonth() !== month - 1 ||
+                date.getDate() !== day) {
+                return null;
+            }
+
+            return date;
+        }
+
+        function isValidFromWithinFactoryFy(value) {
+            if (!value) return true;
+
+            var range = getFactoryFyDateRange();
+            if (!range) return false;
+
+            var selectedDate = parseFactoryDate(value);
+            if (!selectedDate) return false;
+
+            return selectedDate >= range.minDate &&
+                   selectedDate <= range.maxDate;
+        }
             var employees = [];
             var employeeLookup = {};
             var departments = [];
             var departmentLookup = {};
+            var renewalMap = {};   // factory_act_slno -> is_renewal_appl
             // Load employees first, then transaction child records
             GetEmployees();
 
@@ -251,6 +406,35 @@
             }
 
 
+            // ---- one grid row from a server record (col 17 = frozen flag, hidden) ----
+            function nv(x) { return x === undefined ? null : x; }
+
+            function buildRow(value) {
+                renewalMap[value.factory_act_slno] = (value.is_renewal_appl !== false);
+
+                return [
+                    value.legal_requirement,
+                    value.compliance_rule_act_reference,
+                    value.compliance_approving_authority,
+                    value.appointed_competent_person,
+                    nv(value.form_no),
+                    nv(value.freq_renewal),
+                    nv(value.freq),
+                    nv(value.date_of_filing),
+                    nv(value.valid_from),
+                    nv(value.valid_upto),
+                    nv(value.next_due_date),
+                    nv(value.responsibility),
+                    nv(value.responsible_person),
+                    nv(value.status),
+                    nv(value.remarks),
+                    value.factory_act_slno,
+                    nv(value.file_upload),
+                    value.is_frozen ? 1 : 0,
+                    value.is_dates_frozen ? 1 : 0
+                ];
+            }
+
             // -----------------------------------------
             // LOAD EXISTING FACTORY ACT CHILD RECORDS
             // -----------------------------------------
@@ -270,25 +454,7 @@
                         var factoryActData = [];
 
                         $.each(data, function (index, value) {
-                            factoryActData.push([
-                                value.legal_requirement,
-                                value.compliance_rule_act_reference,
-                                value.compliance_approving_authority,
-                                value.appointed_competent_person,
-                                value.form_no,
-                                value.freq_renewal,
-                                value.freq,
-                                value.date_of_filing,
-                                value.valid_from,
-                                value.valid_upto,
-                                value.next_due_date,
-                                value.responsibility,
-                                value.responsible_person,
-                                value.status,
-                                value.remarks,
-                                value.factory_act_slno,
-                                value.file_upload
-                            ]);
+                            factoryActData.push(buildRow(value));
                         });
 
                         InitializeHandsontable(factoryActData);
@@ -331,6 +497,8 @@
                     link.innerText = displayFileName(value);
                     td.appendChild(link);
 
+                    if (cellProperties.frozenRow) { return; }
+
                     var removeBtn = document.createElement('button');
                     removeBtn.type = 'button';
                     removeBtn.innerText = 'Remove';
@@ -341,6 +509,8 @@
                     td.appendChild(removeBtn);
                     return;
                 }
+
+                if (cellProperties.frozenRow) { return; }
 
                 var input = document.createElement('input');
                 input.type = 'file';
@@ -406,7 +576,7 @@
                     colWidths: [
                         300, 300, 300, 400, 100,
                         200, 160, 130, 130, 130,
-                        250, 220, 220, 150, 200, 0.1, 200
+                        250, 220, 220, 150, 200, 0.1, 200, 0.1, 0.1
                     ],
                     colHeaders: [
                         'Legal Requirement',
@@ -414,10 +584,10 @@
                         'Compliance Approving Authority',
                         'Name of the Appointed / Designated Competent Person',
                         "<span class='mandatory'>Form Nos</span>",
-                        "<span class='mandatory'>Frequency of Renewal Unit</span>",
-                        "<span class='mandatory'>Frequency</span>",
+                        'Frequency of Renewal Unit',
+                        'Frequency',
                         "<span class='mandatory'>Date of Filing</span>",
-                        "<span class='mandatory'>Valid From</span>",
+                        'Valid From',
                         'Valid Upto',
                         "<span class='mandatory'>Next Due Date for Application Filing</span>",
                         "<span class='mandatory'>Responsibility</span>",
@@ -425,7 +595,9 @@
                         "<span class='mandatory'>Status</span>",
                         'Remarks',
                         'Factory Act Slno',
-                        'File'
+                        'File',
+                        'Frozen',
+                        'Dates Frozen'
                     ],
                     columns: [
                         { type: 'text', readOnly: true },
@@ -435,7 +607,7 @@
                         { type: 'text' },
                         {
                             type: 'dropdown',
-                            source: ['Months', 'Years']
+                            source: ['Months', 'Years', 'Days']
                         },
                         {
                             type: 'numeric',
@@ -498,11 +670,37 @@
                             type: 'numeric',
                             readOnly: true
                         },
-                        { renderer: fileUploadRenderer, readOnly: true }
+                        { renderer: fileUploadRenderer, readOnly: true },
+                        { type: 'text', readOnly: true },
+                        { type: 'text', readOnly: true }
                     ],
+                    // Frozen rows (hidden column 17 = 1): everything read only except the file link
+                    cells: function (row, col) {
+                        var props = {};
+                        var src = this.instance ? this.instance.getSourceDataAtRow(row) : null;
+
+                        if (src && src[17] == 1) {
+                            props.frozenRow = true;
+                            props.readOnly = true;
+                            props.className = 'row-frozen';
+                        }
+                        // Still valid beyond this financial year (hidden column 18 = 1):
+                        // only Frequency of Renewal (5), Frequency (6), Valid From (8), Valid Upto (9) are frozen
+                        else if (src && src[18] == 1 && [5, 6, 8, 9].indexOf(col) !== -1) {
+                            props.readOnly = true;
+                            props.className = 'row-frozen';
+                        }
+
+                        // Renewal applicable rows are highlighted (frozen cells keep the grey)
+                        if (!props.className && src && src[15] != null && renewalMap[src[15]] !== false) {
+                            props.className = 'row-renewal';
+                        }
+
+                        return props;
+                    },
                     // Hide Factory Act master ID
                     hiddenColumns: {
-                        columns: [15],
+                        columns: [15, 17, 18],
                         indicators: false
                     },
                     // Frequency (column 6): block non-digit keystrokes while typing
@@ -557,6 +755,44 @@
                                 return false;
                             }
                         }
+
+                                // Valid From (column 8) must be within the selected Financial Year
+        var dateRejected = false;
+
+        for (var i = changes.length - 1; i >= 0; i--) {
+            if (!changes[i] || changes[i][1] !== 8) {
+                continue;
+            }
+
+            var row = changes[i][0];
+            var newValue = changes[i][3];
+
+            var factoryActId = hot.getDataAtCell(row, 15);
+
+            // Skip rows where renewal is not applicable
+            if (renewalMap[factoryActId] === false) {
+                continue;
+            }
+
+            // Skip rows whose validity dates are frozen
+            if (hot.getDataAtCell(row, 17) == 1 ||
+                hot.getDataAtCell(row, 18) == 1) {
+                continue;
+            }
+
+            if (!isValidFromWithinFactoryFy(newValue)) {
+                changes.splice(i, 1);
+                dateRejected = true;
+            }
+        }
+
+        if (dateRejected) {
+            Swal.fire(
+                "Invalid Valid From Date",
+                "Valid From must be between 01-Apr and 31-Mar of the selected Financial Year.",
+                "warning"
+            );
+        }
                     },
                     afterChange: function (changes, source) {
                         if (!changes ||
@@ -623,8 +859,13 @@
 
                                 if (frequencyType === 'Months') {
                                     validUpto.setMonth(validUpto.getMonth() + frequencyValue);
+                                    validUpto.setDate(validUpto.getDate() - 1);
                                 } else if (frequencyType === 'Years') {
                                     validUpto.setFullYear(validUpto.getFullYear() + frequencyValue);
+                                    validUpto.setDate(validUpto.getDate() - 1);
+                                }
+                                else if (frequencyType === 'Days') {
+                                    validUpto.setDate(validUpto.getDate() + frequencyValue);
                                 }
 
                                 var day = String(validUpto.getDate()).padStart(2, '0');
@@ -688,11 +929,31 @@
 
                 // Get Handsontable instance
                 hot = $container1.handsontable('getInstance');
+                applyFactoryActValidFromDatePickerRange();
             }
 
             // -----------------------------------------
             // SAVE / UPDATE FACTORY ACT
             // -----------------------------------------
+
+            // Spinner on the clicked button, both buttons disabled while the request runs
+            function setBusy(busy, status) {
+                var $save = $('#save-btn');
+                var $submit = $('#submit-btn');
+                var $active = status === 'Y' ? $submit : $save;
+
+                if (busy) {
+                    $save.add($submit).prop('disabled', true);
+                    $active.data('orig', $active.html())
+                        .html('<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>' +
+                            (status === 'Y' ? 'Submitting...' : 'Saving...'));
+                } else {
+                    $save.add($submit).each(function () {
+                        var orig = $(this).data('orig');
+                        if (orig !== undefined) { $(this).html(orig).removeData('orig'); }
+                    }).prop('disabled', false);
+                }
+            }
 
             function saveFactoryAct(status) {
                 if (!hot || typeof hot.getData !== 'function') {
@@ -745,8 +1006,14 @@
                     }
 
                     // Validate mandatory columns only during Submit
-                    if (status === "Y") {
+                    // Frozen rows are not validated. Renewal not applicable in the master:
+                    // Frequency of Renewal Unit (5), Frequency (6), Valid From (8), Valid Upto (9) are not mandatory
+                    if (status === "Y" && row[17] != 1) {
+                        var renewalNa = renewalMap[row[15]] === false;
+
                         mandatoryColumns.forEach(function (column) {
+                            if (renewalNa && [5, 6, 8, 9].indexOf(column.index) !== -1) { return; }
+
                             var value = row[column.index];
 
                             if (value === null ||
@@ -828,6 +1095,8 @@
                     children: children
                 };
 
+                setBusy(true, status);
+
                 $.ajax({
                     url: '@Url.Action("UpdateFactoryAct", "FactoryActTrans")',
                     type: 'POST',
@@ -838,6 +1107,8 @@
                     },
                     data: JSON.stringify(request),
                     success: function (response) {
+                        if (!response.success) { setBusy(false, status); }
+
                         if (response.success) {
                             Swal.fire(
                                 "Success",
@@ -856,6 +1127,7 @@
                         }
                     },
                     error: function (xhr) {
+                        setBusy(false, status);
                         var message = "Error while updating Factory Act data.";
 
                         if (xhr.responseJSON && xhr.responseJSON.message) {

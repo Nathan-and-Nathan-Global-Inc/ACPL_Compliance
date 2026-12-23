@@ -221,4 +221,8 @@ GO
 SET ANSI_PADDING OFF
 GO
 
+--legal act transaction change 29-12-2026
+
+ALTER TABLE legal_act_hdr ADD is_not_applicable BIT NOT NULL DEFAULT 0;
+
  

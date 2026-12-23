@@ -38,6 +38,7 @@ public class Class_legal_act_hdr : IDisposable
     public string fin_year { get; set; }
 
     public string month { get; set; }
+    public bool is_not_applicable { get; set; }
 
     #region IDisposable Support
 
