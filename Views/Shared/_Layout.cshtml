@@ -227,6 +227,11 @@
                                     var traingAccess = userModuleAccessList.First(u => u.short_code == "TRAING");
                                     <li><a class="dropdown-item" href="@traingAccess.url_path">@traingAccess.screen_name</a></li>
                                 }
+                                @if (userModuleAccessList.Any(u => u.short_code == "CHANGE" && u.can_read))
+                                {
+                                    var changeAccess = userModuleAccessList.First(u => u.short_code == "CHANGE");
+                                    <li><a class="dropdown-item" href="@changeAccess.url_path">@changeAccess.screen_name</a></li>
+                                }
                             </ul>
                         </li>
                         <li class="nav-item dropdown">
