@@ -52,8 +52,8 @@
     (function () {
 
         var tableData = @Html.Raw(
-                                                                                                                                                                                                                                                                                                                                                                                                JsonConvert.SerializeObject(Model)
-                                                                                                                                                                                                                                                                );
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                JsonConvert.SerializeObject(Model)
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                );
 
         var monthNames = [
             'January', 'February', 'March', 'April', 'May', 'June',
@@ -83,6 +83,15 @@
             if (m === 12) return (y + 1) + '-01';
 
             return y + '-' + String(m + 1).padStart(2, '0');
+        }
+
+        // "2026-2027" -> "2027-2028"
+        function nextFinYear(fy) {
+            var p = String(fy || '').split('-');
+            var a = parseInt(p[0], 10);
+            var b = parseInt(p[1], 10);
+
+            return (a && b) ? (a + 1) + '-' + (b + 1) : null;
         }
 
         // Month the header currently stands on (older records without a month start at April)
@@ -288,9 +297,32 @@
 
                         var next = nextMonth(current);
 
-                        // March submitted: financial year is complete
+                        // March submitted: financial year is complete -> continue with April of the next year
                         if (!next) {
-                            return '<span class="badge bg-success">FY Completed</span>';
+                            var nextFy = nextFinYear(rowData.fin_year);
+
+                            if (!nextFy) {
+                                return '<span class="badge bg-success">FY Completed</span>';
+                            }
+
+                            // The next year already has its own entry: continue from that row
+                            if (latestByFy[nextFy]) {
+                                return '<span class="text-muted">Continue in ' + nextFy + '</span>';
+                            }
+
+                            var nextFyStart = nextFy.split('-')[0];
+
+                            var newFyUrl =
+                                '@Url.Action("Create", "LegalActTrans")'
+                                + '?fin_year=' + encodeURIComponent(nextFy);
+
+                            return '<a href="' + newFyUrl +
+                                '" class="btn btn-sm btn-primary next-month-link" ' +
+                                'style="color:#fff;background-color:#0d6efd;border-color:#0d6efd;opacity:1;visibility:visible;" ' +
+                                'title="Enter April ' + nextFyStart + ' (FY ' + nextFy + ')">' +
+                                '<i class="bi bi-arrow-right-circle"></i> ' +
+                                'Enter April ' + nextFyStart + ' (FY ' + nextFy + ')' +
+                                '</a>';
                         }
 
                         var nextUrl =
@@ -404,7 +436,7 @@
     //   no record for this financial year   -> Create page (April)
     //   previous month submitted            -> Edit page opens with the next month
     //   current month saved as draft        -> message, then Edit page of that draft
-    //   all 12 months submitted             -> message only
+    //   all 12 months submitted             -> message, then Create page for April of the next year
     function checkExistingFinancialYear() {
 
         $.ajax({

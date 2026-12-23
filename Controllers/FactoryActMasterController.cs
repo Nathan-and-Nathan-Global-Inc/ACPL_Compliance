@@ -42,8 +42,8 @@ namespace compliance.Controllers
         // GET: /Factory Acts/Details/5
         public IActionResult Details(int sl)
         {
-            var Factoryact= _db.SelectById<Class_factory_act_master>(sl);
-            if (Factoryact== null || Factoryact.del_status)
+            var Factoryact = _db.SelectById<Class_factory_act_master>(sl);
+            if (Factoryact == null || Factoryact.del_status)
             {
                 return NotFound();
             }
@@ -77,7 +77,7 @@ namespace compliance.Controllers
 
             try
             {
-                model.created_by= clsemp.empl_slno;
+                model.created_by = clsemp.empl_slno;
                 model.created_dt = DateTime.Now;
                 model.effective_dt = DateTime.Now;
                 model.del_status = false;
@@ -99,11 +99,13 @@ namespace compliance.Controllers
             ViewBag.group_desc = _db.SelectAll<Class_group_master>()
                 .Where(t => t.del_status == false)
                 .ToList();
-            var Factoryact= _db.SelectById<Class_factory_act_master>(sl);
-            if (Factoryact== null || Factoryact.del_status)
+            var Factoryact = _db.SelectById<Class_factory_act_master>(sl);
+            if (Factoryact == null || Factoryact.del_status)
             {
                 return NotFound();
             }
+            // Used in a transaction: the view freezes everything except "Is Renewal Applicable"
+            ViewBag.IsUsedInTransaction = IsUsedInTransaction(sl);
             return View(Factoryact);
         }
 
@@ -117,6 +119,34 @@ namespace compliance.Controllers
             if (sl != model.factory_act_slno)
             {
                 return BadRequest();
+            }
+
+            // Already used in a transaction: only "Is Renewal Applicable" may change.
+            // The frozen fields are not read from the posted form.
+            if (IsUsedInTransaction(sl))
+            {
+                try
+                {
+                    var current = _db.SelectById<Class_factory_act_master>(sl);
+                    if (current == null || current.del_status)
+                    {
+                        return NotFound();
+                    }
+
+                    current.is_renewal_appl = model.is_renewal_appl;
+                    current.modified_by = clsemp.empl_slno;
+                    current.modified_dt = DateTime.Now;
+                    _db.Update<Class_factory_act_master>(current);
+
+                    TempData["msg"] = "Data Saved";
+                    return RedirectToAction(nameof(Index));
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Error updating renewal flag for factoryact{id}", sl);
+                    TempData["msg"] = "Error updating factory act";
+                    return RedirectToAction(nameof(Index));
+                }
             }
 
             if (!ModelState.IsValid)
@@ -169,8 +199,8 @@ namespace compliance.Controllers
         // GET: /Factory Acts/Delete/5
         public IActionResult Delete(int sl)
         {
-            var Factoryact= _db.SelectById<Class_factory_act_master>(sl);
-            if (Factoryact== null || Factoryact.del_status)
+            var Factoryact = _db.SelectById<Class_factory_act_master>(sl);
+            if (Factoryact == null || Factoryact.del_status)
             {
                 return NotFound();
             }
@@ -189,8 +219,8 @@ namespace compliance.Controllers
         {
             try
             {
-                var Factoryact= _db.SelectById<Class_factory_act_master>(sl);
-                if (Factoryact== null)
+                var Factoryact = _db.SelectById<Class_factory_act_master>(sl);
+                if (Factoryact == null)
                 {
                     return NotFound();
                 }
@@ -226,7 +256,7 @@ namespace compliance.Controllers
             return _db.SelectAll<Class_factory_act_master>().Any(t =>
                 t.del_status == false
                 && t.factory_act_slno != excludeId
-                && string.Equals(t.legal_requirement?.Trim(),d,StringComparison.OrdinalIgnoreCase));
+                && string.Equals(t.legal_requirement?.Trim(), d, StringComparison.OrdinalIgnoreCase));
         }
 
         private bool IsUsedInTransaction(int factoryActSlno)

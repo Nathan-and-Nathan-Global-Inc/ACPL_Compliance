@@ -123,7 +123,33 @@
                         return day + "-" + month + "-" + year;
                     }
                 },
+                          {
+        title: "Is Renewal Applicable",
+        field: "is_renewal_appl",
+        headerFilter: "input",
+        headerFilterFunc: function (headerValue, rowValue) {
+            if (!headerValue) return true;
 
+            headerValue = headerValue.toString().trim().toLowerCase();
+
+            var value = rowValue === true || rowValue === "true";
+
+            if ("yes".startsWith(headerValue)) {
+                return value === true;
+            }
+
+            if ("no".startsWith(headerValue)) {
+                return value === false;
+            }
+
+            return false;
+        },
+        formatter: function (cell) {
+            return cell.getValue() === true || cell.getValue() === "true"
+                ? "Yes"
+                : "No";
+        }
+    },
                 // Delete icon
                 {
                     title: "",

@@ -42,8 +42,8 @@ namespace compliance.Controllers
         // GET: /Legal Acts/Details/5
         public IActionResult Details(int sl)
         {
-            var legalact= _db.SelectById<Class_legal_act_master>(sl);
-            if (legalact== null || legalact.del_status)
+            var legalact = _db.SelectById<Class_legal_act_master>(sl);
+            if (legalact == null || legalact.del_status)
             {
                 return NotFound();
             }
@@ -77,9 +77,9 @@ namespace compliance.Controllers
 
             try
             {
-                Class_group_master cls=_db.SelectById<Class_group_master>(model.group_slno);
+                Class_group_master cls = _db.SelectById<Class_group_master>(model.group_slno);
                 model.group_desc = cls.group_desc;
-                model.created_by= clsemp.empl_slno;
+                model.created_by = clsemp.empl_slno;
                 model.created_dt = DateTime.Now;
                 model.effective_dt = DateTime.Now;
                 model.del_status = false;
@@ -101,11 +101,13 @@ namespace compliance.Controllers
             ViewBag.group_desc = _db.SelectAll<Class_group_master>()
                 .Where(t => t.del_status == false)
                 .ToList();
-            var legalact= _db.SelectById<Class_legal_act_master>(sl);
-            if (legalact== null || legalact.del_status)
+            var legalact = _db.SelectById<Class_legal_act_master>(sl);
+            if (legalact == null || legalact.del_status)
             {
                 return NotFound();
             }
+            // Used in a transaction: the view freezes everything except "Is Renewal Applicable"
+            ViewBag.IsUsedInTransaction = IsUsedInTransaction(sl);
             return View(legalact);
         }
 
@@ -121,15 +123,38 @@ namespace compliance.Controllers
                 return BadRequest();
             }
 
-            if (!ModelState.IsValid)
-            {
-                return View(model);
-            }
-
+            // Already used in a transaction: only "Is Renewal Applicable" may change.
+            // The frozen fields are not read from the posted form.
             if (IsUsedInTransaction(sl))
             {
-                TempData["msg"] = "LegalActInUseEdit";
-                return RedirectToAction(nameof(Index));
+                try
+                {
+                    var current = _db.SelectById<Class_legal_act_master>(sl);
+                    if (current == null || current.del_status)
+                    {
+                        return NotFound();
+                    }
+
+                    current.is_renewal_appl = model.is_renewal_appl;
+                    current.modified_by = clsemp.empl_slno;
+                    current.modified_dt = DateTime.Now;
+                    _db.Update<Class_legal_act_master>(current);
+
+                    TempData["msg"] = "Data Saved";
+                    return RedirectToAction(nameof(Index));
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Error updating renewal flag for legalact{id}", sl);
+                    TempData["msg"] = "Error updating legal act";
+                    return RedirectToAction(nameof(Index));
+                }
+            }
+
+            if (!ModelState.IsValid)
+            {
+                LoadGroups();
+                return View(model);
             }
 
             if (IsDuplicate(model.act_law_rules_name, model.activity_description, sl))
@@ -172,8 +197,8 @@ namespace compliance.Controllers
         // GET: /Legal Acts/Delete/5
         public IActionResult Delete(int sl)
         {
-            var legalact= _db.SelectById<Class_legal_act_master>(sl);
-            if (legalact== null || legalact.del_status)
+            var legalact = _db.SelectById<Class_legal_act_master>(sl);
+            if (legalact == null || legalact.del_status)
             {
                 return NotFound();
             }
@@ -192,8 +217,8 @@ namespace compliance.Controllers
         {
             try
             {
-                var legalact= _db.SelectById<Class_legal_act_master>(sl);
-                if (legalact== null)
+                var legalact = _db.SelectById<Class_legal_act_master>(sl);
+                if (legalact == null)
                 {
                     return NotFound();
                 }

@@ -65,8 +65,9 @@ namespace compliance.Controllers
         // Create
         // =====================================================================
 
-        // GET: /LegalActTrans/Create
-        public IActionResult Create()
+        // GET: /LegalActTrans/Create            (current financial year)
+        // GET: /LegalActTrans/Create?fin_year=2027-2028   (next year, opened when the current one is completed)
+        public IActionResult Create(string fin_year = null)
         {
             var st = HttpContext.Session.GetString("User");
             Class_employees clsemp = JsonConvert.DeserializeObject<Class_employees>(st);
@@ -74,7 +75,40 @@ namespace compliance.Controllers
 
             SetLegalActUploadViewBag();
 
-            return View(new Class_legal_act_hdr { });
+            var model = new Class_legal_act_hdr { };
+
+            // Only the current or the next financial year can be requested here
+            string current = CurrentLegalActFinYear();
+            string next = NextLegalActFinYear(current);
+
+            if (fin_year == current || fin_year == next)
+                model.fin_year = fin_year;
+
+            ViewBag.NextFinYear = next;
+
+            return View(model);
+        }
+
+        private static string CurrentLegalActFinYear()
+        {
+            int start = DateTime.Today.Month >= 4 ? DateTime.Today.Year : DateTime.Today.Year - 1;
+            return $"{start}-{start + 1}";
+        }
+
+        // "2026-2027" -> "2027-2028"
+        private static string NextLegalActFinYear(string finYear)
+        {
+            var p = (finYear ?? "").Split('-');
+            return p.Length == 2 && int.TryParse(p[0], out int a) && int.TryParse(p[1], out int b)
+                ? $"{a + 1}-{b + 1}" : null;
+        }
+
+        // "2027-2028" -> "2026-2027"
+        private static string PreviousLegalActFinYear(string finYear)
+        {
+            var p = (finYear ?? "").Split('-');
+            return p.Length == 2 && int.TryParse(p[0], out int a) && int.TryParse(p[1], out int b)
+                ? $"{a - 1}-{b - 1}" : null;
         }
 
         // POST: /LegalActTrans/SaveLegalAct  (called by the Create page)
@@ -115,6 +149,13 @@ namespace compliance.Controllers
                 if (model.submit_status != "N" && model.submit_status != "Y")
                     return BadRequest(new { success = false, message = "Invalid submission status." });
 
+                // Rows the page marked "NA" for the selected month (kept before the browser's file paths are cleared)
+                string naMonthField = GetLegalActMonthField(model.month);
+                var naPosted = model.children
+                    .Select(c => c != null && naMonthField != null &&
+                                 GetLegalActMonthFilePath(c, naMonthField) == LegalActNa)
+                    .ToList();
+
                 foreach (var child in model.children)
                 {
                     if (child == null || child.legal_act_slno <= 0 || child.group_slno <= 0)
@@ -139,6 +180,11 @@ namespace compliance.Controllers
                 if (actIds.Except(validIds).Any())
                     return BadRequest(new { success = false, message = "One or more selected Legal Act records are invalid or inactive." });
 
+                // "Not Applicable" rows (ticked on the page, or renewal not applicable in the master)
+                string naError = ApplyLegalActNotApplicable(model, naPosted, fileMap);
+                if (naError != null)
+                    return BadRequest(new { success = false, message = naError });
+
                 // The first entry of a financial year is always April
                 if (!IsLegalActFirstMonth(model.fin_year, model.month))
                     return BadRequest(new { success = false, message = "The first entry of a financial year must be for April." });
@@ -152,7 +198,7 @@ namespace compliance.Controllers
                 // Submit rules: every field except month files and remarks, plus the selected month file for every row
                 if (model.submit_status == "Y")
                 {
-                    string submitError = ValidateLegalActMandatoryFields(model)
+                    string submitError = ValidateLegalActMandatoryFields(model, GetLegalActNonRenewalIds())
                                          ?? ValidateLegalActMonthFilesForSubmit(model, fileMap, null);
                     if (submitError != null)
                         return BadRequest(new { success = false, message = submitError });
@@ -175,6 +221,7 @@ namespace compliance.Controllers
                     fin_year = model.fin_year,
                     month = model.month,
                     submit_status = model.submit_status,
+                    is_not_applicable = model.is_not_applicable,// review changes
                     submitted_by = model.submit_status == "Y" ? clsemp.empl_name : "",
                     submitted_dt = model.submit_status == "Y" ? DateTime.Now.ToString("yyyy-MM-dd") : ""
                 };
@@ -359,6 +406,13 @@ namespace compliance.Controllers
                 if (selectedMonthField == null || !IsLegalActMonthInFinYear(model.fin_year, model.month))
                     return BadRequest(new { success = false, message = "The selected month is outside the financial year." });
 
+                // Rows the page marked "NA" for the selected month (kept before the browser's file paths are cleared)
+                string naMonthField = GetLegalActMonthField(model.month);
+                var naPosted = model.children
+                    .Select(c => c != null && naMonthField != null &&
+                                 GetLegalActMonthFilePath(c, naMonthField) == LegalActNa)
+                    .ToList();
+
                 foreach (var child in model.children)
                 {
                     if (child == null || child.legal_act_slno <= 0 || child.group_slno <= 0)
@@ -382,6 +436,11 @@ namespace compliance.Controllers
                 if (actIds.Except(validIds).Any())
                     return BadRequest(new { success = false, message = "One or more selected Legal Act records are invalid or inactive." });
 
+                // "Not Applicable" rows (ticked on the page, or renewal not applicable in the master)
+                string naError = ApplyLegalActNotApplicable(model, naPosted, fileMap);
+                if (naError != null)
+                    return BadRequest(new { success = false, message = naError });
+
                 // This month's header (draft saved earlier) and the previous month's header
                 var targetHeader = headers.FirstOrDefault(h => LegalActHdrMonth(h) == model.month);
                 var priorHeader = headers
@@ -399,7 +458,7 @@ namespace compliance.Controllers
                 // Submit rules: every field except month files and remarks, plus the selected month file for every row
                 if (model.submit_status == "Y")
                 {
-                    string submitError = ValidateLegalActMandatoryFields(model)
+                    string submitError = ValidateLegalActMandatoryFields(model, GetLegalActNonRenewalIds())
                                          ?? ValidateLegalActMonthFilesForSubmit(model, fileMap, existingChildren);
                     if (submitError != null)
                         return BadRequest(new { success = false, message = submitError });
@@ -428,6 +487,7 @@ namespace compliance.Controllers
 
                     header.month = model.month;
                     header.submit_status = model.submit_status;
+                    header.is_not_applicable = model.is_not_applicable;
                     header.submitted_by = model.submit_status == "Y" ? clsemp.empl_name : "";
                     header.submitted_dt = model.submit_status == "Y" ? DateTime.Now.ToString("yyyy-MM-dd") : "";
 
@@ -474,13 +534,19 @@ namespace compliance.Controllers
                         CopyLegalActEditableFields(posted, existing);
 
                         // A new upload replaces the old file of the selected month; other months stay as they are
+                        string oldPath = GetLegalActMonthFilePath(existing, selectedMonthField);
+
                         if (!string.IsNullOrEmpty(newPath))
                         {
-                            string oldPath = GetLegalActMonthFilePath(existing, selectedMonthField);
-                            if (!string.IsNullOrEmpty(oldPath))
+                            if (!string.IsNullOrEmpty(oldPath) && oldPath != LegalActNa)
                                 replacedRelPaths.Add(oldPath);
 
                             SetLegalActMonthFilePath(existing, selectedMonthField, newPath);
+                        }
+                        else if (oldPath == LegalActNa)
+                        {
+                            // "Not Applicable" was un-ticked: back to no file
+                            SetLegalActMonthFilePath(existing, selectedMonthField, null);
                         }
 
                         existing.fin_year = model.fin_year;
@@ -500,9 +566,8 @@ namespace compliance.Controllers
                 {
                     try
                     {
-                        string phys = Path.Combine(_env.WebRootPath,
-                            rel.Replace("/", Path.DirectorySeparatorChar.ToString()));
-                        if (System.IO.File.Exists(phys)) System.IO.File.Delete(phys);
+                        string phys = ResolveLegalActPhysicalPath(rel);
+                        if (phys != null) System.IO.File.Delete(phys);
                     }
                     catch (Exception ex)
                     {
@@ -659,7 +724,8 @@ namespace compliance.Controllers
                         act_law_rules_name = x.act_law_rules_name,
                         amendment_version_date_year = x.amendment_version_date_year,
                         rule_section_applicable = x.rule_section_applicable,
-                        regulatory_body = x.regulatory_body
+                        regulatory_body = x.regulatory_body,
+                        is_renewal_appl = x.is_renewal_appl
                     })
                     .ToList();
 
@@ -668,6 +734,70 @@ namespace compliance.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error loading Legal Act master records");
+                return StatusCode(500, "Error loading Legal Act master records");
+            }
+        }
+
+        // Create screen: master rows. When the previous financial year has data, the values of its
+        // last month are carried into every row (month files, remarks and status start empty).
+        // GET: /LegalActTrans/GetLegalActCreateList?fin_year=2027-2028
+        [HttpGet]
+        public IActionResult GetLegalActCreateList(string fin_year)
+        {
+            try
+            {
+                var prevByAct = new Dictionary<int, Class_legal_act_child>();
+
+                string prevFy = PreviousLegalActFinYear(fin_year);
+                var prevHeader = prevFy == null ? null : GetLegalActYearHeaders(prevFy).LastOrDefault();
+
+                if (prevHeader != null)
+                {
+                    foreach (var g in _db.SelectAll<Class_legal_act_child>()
+                                 .Where(x => x.legal_act_hdr_slno == prevHeader.legal_act_hdr_slno)
+                                 .GroupBy(x => x.legal_act_slno))
+                    {
+                        prevByAct[g.Key] = g.OrderByDescending(x => x.legal_act_chd_slno).First();
+                    }
+                }
+
+                var list = _db.SelectAll<Class_legal_act_master>()
+                    .Where(x => !x.del_status)
+                    .Select(x =>
+                    {
+                        prevByAct.TryGetValue(x.legal_act_slno, out var p);
+
+                        return new
+                        {
+                            legal_act_slno = x.legal_act_slno,
+                            group_slno = x.group_slno,
+                            group_desc = x.group_desc,
+                            activity_description = x.activity_description,
+                            act_law_rules_name = x.act_law_rules_name,
+                            amendment_version_date_year = x.amendment_version_date_year,
+                            rule_section_applicable = x.rule_section_applicable,
+                            regulatory_body = x.regulatory_body,
+                            is_renewal_appl = x.is_renewal_appl,
+
+                            form_no = p?.form_no,
+                            freq_renewal = p?.freq_renewal,
+                            freq = p?.freq,
+                            freq_returns = p?.freq_returns,
+                            date_of_filing = p?.date_of_filing,
+                            valid_from = p?.valid_from,
+                            valid_upto = p?.valid_upto,
+                            next_due_date = p?.next_due_date,
+                            responsibility = p?.responsibility,
+                            responsible_person = p?.responsible_person
+                        };
+                    })
+                    .ToList();
+
+                return Json(list);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error loading Legal Act create list");
                 return StatusCode(500, "Error loading Legal Act master records");
             }
         }
@@ -762,7 +892,8 @@ namespace compliance.Controllers
                         remarks = (child != null && isExact) ? child.remarks : null,
                         submit_status = (child != null && isExact) ? child.submit_status : null,
 
-                        legal_act_slno = master.legal_act_slno
+                        legal_act_slno = master.legal_act_slno,
+                        is_renewal_appl = master.is_renewal_appl
                     }
                 ).ToList();
 
@@ -777,6 +908,35 @@ namespace compliance.Controllers
                     success = false,
                     message = "Error loading Legal Act records."
                 });
+            }
+        }
+
+        // GET: /LegalActTrans/CheckFinYear?fin_year=2025-2026
+        // Used by the Create page: a year that already has data is opened in Edit instead.
+        [HttpGet]
+        public IActionResult CheckFinYear(string fin_year)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(fin_year))
+                    return Json(new { exists = false });
+
+                var latest = GetLegalActYearHeaders(fin_year).LastOrDefault();
+
+                if (latest == null)
+                    return Json(new { exists = false });
+
+                return Json(new
+                {
+                    exists = true,
+                    message = "Data already present for financial year " + fin_year + ". Opening it for editing.",
+                    id = latest.legal_act_hdr_slno
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error checking Legal Act financial year.");
+                return StatusCode(500, new { message = "Unable to check the financial year." });
             }
         }
 
@@ -811,11 +971,22 @@ namespace compliance.Controllers
 
                     if (editMonth == null)
                     {
+                        // Financial year completed: continue with April of the next year
+                        string nextFy = NextLegalActFinYear(financialYear);
+                        var nextHeader = GetLegalActYearHeaders(nextFy).LastOrDefault();
+
+                        string nextUrl = nextHeader != null
+                            ? Url.Action("Edit", "LegalActTrans", new { sl = nextHeader.legal_act_hdr_slno })
+                            : Url.Action("Create", "LegalActTrans", new { fin_year = nextFy });
+
+                        int nextStartYear = int.Parse(nextFy.Split('-')[0]);
+
                         return Json(new
                         {
                             exists = true,
-                            message = "All months of financial year " + financialYear + " are already submitted.",
-                            redirectUrl = (string)null
+                            message = "Financial year " + financialYear + " is completed. Click OK to enter April "
+                                      + nextStartYear + " (financial year " + nextFy + ").",
+                            redirectUrl = nextUrl
                         });
                     }
 
@@ -972,12 +1143,12 @@ namespace compliance.Controllers
 
                             PutReportCell(ws, r, col, col + 1, ReportFileName(rel), true);
 
-                            if (!string.IsNullOrEmpty(rel))
+                            if (!string.IsNullOrEmpty(rel) && rel != LegalActNa)
                             {
                                 try
                                 {
                                     var cell = ws.Cells[r, col];
-                                    cell.Hyperlink = new Uri(baseUrl + Url.Content("~/" + rel.TrimStart('/')));
+                                    cell.Hyperlink = new Uri(baseUrl + Url.Action("DownloadFile", "LegalActTrans", new { path = rel }));
                                     cell.Style.Font.Color.SetColor(System.Drawing.Color.Blue);
                                     cell.Style.Font.UnderLine = true;
                                 }
@@ -1038,6 +1209,7 @@ namespace compliance.Controllers
             public string fin_year { get; set; }
             public string month { get; set; }
             public string submit_status { get; set; }
+            public bool is_not_applicable { get; set; }
 
             public List<Class_legal_act_child> children { get; set; }
                 = new List<Class_legal_act_child>();
@@ -1131,6 +1303,125 @@ namespace compliance.Controllers
         // =====================================================================
         // Upload / month-file helpers
         // =====================================================================
+
+        // =====================================================================
+        // Not Applicable (NA) month values
+        // =====================================================================
+
+        // Stored in the selected month's column instead of a file path
+        private const string LegalActNa = "NA";
+
+        // Sets the selected month to "NA" for rows ticked "Not Applicable" on the page and for
+        // rows whose master says renewal is not applicable. Returns an error message or null.
+        private string ApplyLegalActNotApplicable(
+            LegalActTransSaveModel model,
+            List<bool> naPosted,
+            List<LegalActFileMap> fileMap)
+        {
+            string monthField = GetLegalActMonthField(model.month);
+            if (monthField == null) return "Invalid month.";
+
+            var nonRenewalIds = _db.SelectAll<Class_legal_act_master>()
+                .Where(x => !x.del_status && !x.is_renewal_appl)
+                .Select(x => x.legal_act_slno)
+                .ToList();
+
+            for (int i = 0; i < model.children.Count; i++)
+            {
+                var child = model.children[i];
+
+                bool na = (i < naPosted.Count && naPosted[i]) ||
+                          nonRenewalIds.Contains(child.legal_act_slno);
+
+                if (!na) continue;
+
+                if (fileMap.Any(m => m.childIndex == i))
+                    return $"Row {i + 1}: a file cannot be uploaded when the month is Not Applicable.";
+
+                SetLegalActMonthFilePath(child, monthField, LegalActNa);
+            }
+
+            return null;
+        }
+
+        // ---------------------------------------------------------------------
+        // Upload folder (appsettings.json)
+        //   "FileUpload": { "LegalActPath": "D:\\AppFiles\\LegalAct" }
+        // Absolute path, or relative to the application folder.
+        // Default: <app folder>\Uploads\LegalAct
+        // The database keeps "uploads/legalact/{FY}/{yyyy-MM}/{file}" as before, so saved rows keep working.
+        // ---------------------------------------------------------------------
+        private const string LegalActRelPrefix = "uploads/legalact";
+
+        private string LegalActUploadRoot
+        {
+            get
+            {
+                string configured = _config["FileUpload:LegalActPath"];
+
+                if (string.IsNullOrWhiteSpace(configured))
+                    return Path.Combine(_env.ContentRootPath, "Uploads", "LegalAct");
+
+                configured = configured.Trim();
+
+                return Path.IsPathRooted(configured)
+                    ? configured
+                    : Path.Combine(_env.ContentRootPath, configured);
+            }
+        }
+
+        // Saved path -> physical file. Looks in the configured folder first, then in the old
+        // wwwroot location (files uploaded before the folder was configured). Null when not found / unsafe.
+        private string ResolveLegalActPhysicalPath(string rel)
+        {
+            if (string.IsNullOrWhiteSpace(rel) || rel == LegalActNa) return null;
+
+            string clean = rel.Replace("\\", "/").TrimStart('/');
+
+            string inner = clean.StartsWith(LegalActRelPrefix + "/", StringComparison.OrdinalIgnoreCase)
+                ? clean.Substring(LegalActRelPrefix.Length + 1)
+                : clean;
+
+            string root = Path.GetFullPath(LegalActUploadRoot);
+            string primary = Path.GetFullPath(Path.Combine(root, inner));
+
+            if (primary.StartsWith(root, StringComparison.OrdinalIgnoreCase) && System.IO.File.Exists(primary))
+                return primary;
+
+            if (!string.IsNullOrEmpty(_env.WebRootPath))
+            {
+                string webRoot = Path.GetFullPath(_env.WebRootPath);
+                string legacy = Path.GetFullPath(Path.Combine(webRoot, clean));
+
+                if (legacy.StartsWith(webRoot, StringComparison.OrdinalIgnoreCase) && System.IO.File.Exists(legacy))
+                    return legacy;
+            }
+
+            return null;
+        }
+
+        // GET: /LegalActTrans/DownloadFile?path=uploads/legalact/2026-2027/2026-04/12_guid_name.pdf
+        [HttpGet]
+        public IActionResult DownloadFile(string path)
+        {
+            string physical = ResolveLegalActPhysicalPath(path);
+
+            if (physical == null)
+                return NotFound("File not found.");
+
+            // "12_guid_name.pdf" -> "name.pdf"
+            string stored = Path.GetFileName(physical);
+            var parts = stored.Split('_');
+            string downloadName = parts.Length > 2 ? string.Join("_", parts.Skip(2)) : stored;
+
+            new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider()
+                .TryGetContentType(stored, out var contentType);
+
+            // inline so PDFs and images open in the browser
+            Response.Headers["Content-Disposition"] = "inline; filename=\"" + downloadName.Replace("\"", "") + "\"";
+
+            return PhysicalFile(physical, contentType ?? "application/octet-stream");
+        }
 
         // Upload settings for the Create and Edit views
         private void SetLegalActUploadViewBag()
@@ -1305,7 +1596,17 @@ namespace compliance.Controllers
 
         // Submit rule: every field except the month files and remarks must be filled.
         // Returns null when valid, otherwise the error message.
-        private static string ValidateLegalActMandatoryFields(LegalActTransSaveModel model)
+        // Master rows where renewal is not applicable: Frequency of Renewal Unit, Frequency and
+        // Valid Upto are not mandatory for them.
+        private List<int> GetLegalActNonRenewalIds()
+        {
+            return _db.SelectAll<Class_legal_act_master>()
+                .Where(x => !x.del_status && !x.is_renewal_appl)
+                .Select(x => x.legal_act_slno)
+                .ToList();
+        }
+
+        private static string ValidateLegalActMandatoryFields(LegalActTransSaveModel model, List<int> nonRenewalIds)
         {
             for (int i = 0; i < model.children.Count; i++)
             {
@@ -1318,13 +1619,14 @@ namespace compliance.Controllers
                 }
 
                 Check(c.form_no, "Form Nos");
-                Check(c.freq_renewal, "Frequency of Renewal");
+                bool renewalApplicable = !nonRenewalIds.Contains(c.legal_act_slno);
+
+                if (renewalApplicable) Check(c.freq_renewal, "Frequency of Renewal");
                 Check(c.freq_returns, "Frequency of Returns");
-                Check(c.freq_entry_submission, "Frequency of Entry / Submission");
-                Check(c.freq, "Frequency");
+                if (renewalApplicable) Check(c.freq, "Frequency");
                 Check(c.date_of_filing, "Date of Filing");
-                Check(c.valid_from, "Valid From");
-                Check(c.valid_upto, "Valid Upto");
+                if (renewalApplicable) Check(c.valid_from, "Valid From");
+                if (renewalApplicable) Check(c.valid_upto, "Valid Upto");
                 Check(c.next_due_date, "Next Due Date");
                 Check(c.responsibility, "Responsibility");
                 Check(c.responsible_person, "Responsible Person");
@@ -1349,7 +1651,8 @@ namespace compliance.Controllers
 
             for (int i = 0; i < model.children.Count; i++)
             {
-                bool hasNew = fileMap.Any(m => m.childIndex == i);
+                bool hasNew = fileMap.Any(m => m.childIndex == i) ||
+                              GetLegalActMonthFilePath(model.children[i], monthField) == LegalActNa;
 
                 bool hasSaved = existingChildren != null && existingChildren.Any(e =>
                     e.legal_act_slno == model.children[i].legal_act_slno &&
@@ -1447,8 +1750,8 @@ namespace compliance.Controllers
             if (fileMap.Count == 0) return;
 
             string finYearFolder = model.fin_year.Replace("/", "-").Replace("\\", "-");
-            string relFolder = Path.Combine("uploads", "legalact", finYearFolder, model.month);
-            string physFolder = Path.Combine(_env.WebRootPath, relFolder);
+            string relFolder = Path.Combine(LegalActRelPrefix, finYearFolder, model.month);
+            string physFolder = Path.Combine(LegalActUploadRoot, finYearFolder, model.month);
             Directory.CreateDirectory(physFolder);
 
             foreach (var map in fileMap)

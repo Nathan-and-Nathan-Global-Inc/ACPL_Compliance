@@ -63,6 +63,21 @@
     .meta-box .form-label {
         line-height: 1.2;
     }
+
+    /* rows whose master has "Is Renewal Applicable" ticked */
+    .handsontable td.row-renewal {
+        background-color: #fff6d6;
+    }
+
+    .legend-box {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        border: 1px solid #cbd5e1;
+        border-radius: 3px;
+        vertical-align: middle;
+        margin-right: 4px;
+    }
 </style>
 
 <div class="container-fluid py-3">
@@ -127,11 +142,36 @@
                                    aria-disabled="true" />
                             <span asp-validation-for="entry_dt" class="text-danger small"></span>
                         </div>
+
+                        <div class="col-md-2 col-sm-6">
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="chkNotApplicable" />
+                                <label class="form-check-label fw-semibold text-muted" for="chkNotApplicable">Not Applicable</label>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
                 <!-- Requirements Grid -->
                 <div class="section-title">Legal Act Requirement Schedule</div>
+                <div class="alert alert-light border small py-2 mb-3">
+                    <div class="mb-2">
+                        <strong>Note:</strong>
+                    </div>
+
+                    <div class="mb-2">
+                        <span class="legend-box" style="background-color:#fff6d6;"></span>
+                        Highlighted rows are <strong>Renewal Applicable</strong>.
+                    </div>
+
+                    <div class="mb-2">
+                        Rows without highlight are not renewal applicable: the selected month is set to NA automatically, and Frequency of Renewal Unit, Frequency, Valid From and Valid Upto are not mandatory for them.
+                    </div>
+
+                    <div>
+                        Rows whose Valid Upto date has passed are marked <strong>Completed</strong> automatically; they stay editable.
+                    </div>
+                </div>
                 <div class="grid-wrapper mb-4">
                     <div id="hot"></div>
                 </div>
@@ -167,23 +207,23 @@
             var employeeLookup = {};
             var departments = [];
             var departmentLookup = {};
+            var renewalMap = {};   // legal_act_slno -> is_renewal_appl
 
             var headerId = @Model.legal_act_hdr_slno;
             var viewOnly = @(ViewBag.ViewOnly == true ? "true" : "false");
-            var uploadsBase = '@Url.Content("~/")';
 
             var allowedFileExtensions = @Html.Raw(ViewBag.AllowedFileExtensionsJson ?? "[]");
             var maxFileSizeBytes = @(ViewBag.MaxFileSizeBytes ?? 4194304);
             var maxFileSizeMb = @(ViewBag.MaxFileSizeMb ?? 4);
 
-            // Month columns: Apr = 17 ... Mar = 28
-            var FIRST_MONTH_COL = 17;
-            var LAST_MONTH_COL = 28;
+            // Month columns: Apr = 16 ... Mar = 27
+            var FIRST_MONTH_COL = 16;
+            var LAST_MONTH_COL = 27;
             var monthColumns = [
-                { col: 17, field: "Apr" }, { col: 18, field: "May" }, { col: 19, field: "Jun" },
-                { col: 20, field: "Jul" }, { col: 21, field: "Aug" }, { col: 22, field: "Sep" },
-                { col: 23, field: "Oct" }, { col: 24, field: "Nov" }, { col: 25, field: "Dec" },
-                { col: 26, field: "Jan" }, { col: 27, field: "Feb" }, { col: 28, field: "Mar" }
+                { col: 16, field: "Apr" }, { col: 17, field: "May" }, { col: 18, field: "Jun" },
+                { col: 19, field: "Jul" }, { col: 20, field: "Aug" }, { col: 21, field: "Sep" },
+                { col: 22, field: "Oct" }, { col: 23, field: "Nov" }, { col: 24, field: "Dec" },
+                { col: 25, field: "Jan" }, { col: 26, field: "Feb" }, { col: 27, field: "Mar" }
             ];
 
             // ---------------------------------------------------------
@@ -242,18 +282,77 @@
 
                 var monthNumber = parseInt(selectedMonth.substring(5, 7), 10);
 
-                if (monthNumber >= 4 && monthNumber <= 12) return 17 + (monthNumber - 4);
-                if (monthNumber >= 1 && monthNumber <= 3) return 26 + (monthNumber - 1);
+                if (monthNumber >= 4 && monthNumber <= 12) return 16 + (monthNumber - 4);
+                if (monthNumber >= 1 && monthNumber <= 3) return 25 + (monthNumber - 1);
 
                 return null;
             }
 
             // Month cells are never typed into. 'monthDisabled' decides whether
             // the upload / replace input is shown (selected month only).
+            function getRowLegalId(row) {
+                var src = hot.getSourceDataAtRow(row);
+                return (src && src.length) ? src[src.length - 1] : null;
+            }
+
+            // Master says "Renewal applicable = No" -> the month is always NA for that row
+            function isRenewalNaRow(row) {
+                var id = getRowLegalId(row);
+                return !!id && renewalMap[id] === false;
+            }
+
+            function clearCellFile(row, col) {
+                var m = hot.getCellMeta(row, col);
+                if (m.fileUrl) {
+                    try { URL.revokeObjectURL(m.fileUrl); } catch (e) { }
+                }
+                hot.setCellMeta(row, col, 'fileData', []);
+                hot.setCellMeta(row, col, 'fileUrl', null);
+            }
+
+            // "Not Applicable" checkbox: selected month = NA for every row, no file needed
+            function applyNotApplicable(checked) {
+                if (!hot) { $('#chkNotApplicable').prop('checked', false); return; }
+
+                var selCol = getSelectedMonthColumn();
+                if (selCol === null) {
+                    Swal.fire("Warning", "Please select a month.", "warning");
+                    $('#chkNotApplicable').prop('checked', false);
+                    return;
+                }
+
+                var changes = [];
+
+                for (var row = 0; row < hot.countRows(); row++) {
+                    if (!getRowLegalId(row)) continue;
+
+                    var cur = hot.getDataAtCell(row, selCol);
+
+                    if (checked) {
+                        if (cur !== 'NA') {
+                            clearCellFile(row, selCol);
+                            hot.setCellMeta(row, selCol, 'prevValue', cur || null);
+                            changes.push([row, selCol, 'NA']);
+                        }
+                    }
+                    else if (cur === 'NA' && !isRenewalNaRow(row)) {
+                        changes.push([row, selCol, hot.getCellMeta(row, selCol).prevValue || null]);
+                    }
+                }
+
+                if (changes.length) hot.setDataAtCell(changes, 'naApply');
+                hot.render();
+            }
+
+            $('#chkNotApplicable').on('change', function () {
+                applyNotApplicable(this.checked);
+            });
+
             function applyMonthColumnPermissions(clearOtherFiles) {
                 if (!hot) return;
 
                 var selectedColumn = viewOnly ? null : getSelectedMonthColumn();
+                var naChanges = [];
 
                 for (var row = 0; row < hot.countRows(); row++) {
                     for (var col = FIRST_MONTH_COL; col <= LAST_MONTH_COL; col++) {
@@ -265,17 +364,42 @@
 
                         // Newly picked files for another month would be rejected by the server
                         if (disabled && clearOtherFiles) {
-                            var m = hot.getCellMeta(row, col);
-                            if (m.fileUrl) {
-                                try { URL.revokeObjectURL(m.fileUrl); } catch (e) { }
-                            }
-                            hot.setCellMeta(row, col, 'fileData', []);
-                            hot.setCellMeta(row, col, 'fileUrl', null);
+                            clearCellFile(row, col);
                         }
+                    }
+
+                    // Renewal not applicable in master -> selected month is NA
+                    if (selectedColumn !== null && getRowLegalId(row) &&
+                        isRenewalNaRow(row) && hot.getDataAtCell(row, selectedColumn) !== 'NA') {
+                        clearCellFile(row, selectedColumn);
+                        naChanges.push([row, selectedColumn, 'NA']);
                     }
                 }
 
+                if (naChanges.length) hot.setDataAtCell(naChanges, 'naApply');
+
                 hot.render();
+            }
+
+            // Tick the checkbox when every applicable row of the open month is already NA
+            function syncNaCheckbox() {
+                var $chk = $('#chkNotApplicable');
+                var selCol = getSelectedMonthColumn();
+
+                if (viewOnly || selCol === null) {
+                    $chk.prop('checked', false).prop('disabled', true);
+                    return;
+                }
+
+                var applicable = 0, naCount = 0;
+
+                for (var row = 0; row < hot.countRows(); row++) {
+                    if (!getRowLegalId(row) || isRenewalNaRow(row)) continue;
+                    applicable++;
+                    if (hot.getDataAtCell(row, selCol) === 'NA') naCount++;
+                }
+
+                $chk.prop('checked', applicable > 0 && applicable === naCount);
             }
 
             $('#month').on('change', function () {
@@ -317,9 +441,9 @@
                 return parts.length > 2 ? parts.slice(2).join('_') : name;
             }
 
-            function fileHref(path) {
-                return uploadsBase + String(path).replace(/^\/+/, '');
-            }
+           function fileHref(path) {
+            return '@Url.Action("DownloadFile", "LegalActTrans")' + '?path=' + encodeURIComponent(String(path).replace(/^\/+/, ''));
+        }
 
             function renderUploadInput(td, row, col, instance, isReplace) {
 
@@ -350,6 +474,20 @@
 
                 Handsontable.renderers.TextRenderer.apply(this, arguments);
                 td.innerHTML = '';
+                td.style.background = '';
+                td.style.fontWeight = '';
+                td.style.textAlign = '';
+                td.style.color = '';
+
+                // Not applicable for this month: show NA instead of an upload input
+                if (value === 'NA') {
+                    td.innerText = 'NA';
+                    td.style.background = '#f1f5f9';
+                    td.style.fontWeight = '600';
+                    td.style.textAlign = 'center';
+                    td.style.color = '#64748b';
+                    return;
+                }
 
                 var meta = instance.getCellMeta(row, col);
                 var enabled = !meta.monthDisabled;
@@ -479,6 +617,8 @@
 
                         $.each(data, function (index, v) {
 
+                            renewalMap[v.legal_act_slno] = (v.is_renewal_appl !== false);
+
                             rows.push([
                                 v.group_desc || '',
                                 v.activity_description || '',
@@ -489,26 +629,25 @@
 
                                 v.form_no || null,              // 6
                                 v.freq_renewal || null,         // 7
-                                v.freq_returns || null,         // 8
-                                v.freq_entry_submission || null,// 9
-                                v.freq || null,                 // 10
-                                v.date_of_filing || null,       // 11
-                                v.valid_from || null,           // 12
-                                v.valid_upto || null,           // 13
-                                v.next_due_date || null,        // 14
-                                v.responsibility || null,       // 15
-                                v.responsible_person || null,   // 16
+                                v.freq || null,         // 8
+                                v.freq_returns || null,                 // 9
+                                v.date_of_filing || null,       // 10
+                                v.valid_from || null,           // 11
+                                v.valid_upto || null,           // 12
+                                v.next_due_date || null,        // 13
+                                v.responsibility || null,       // 14
+                                v.responsible_person || null,   // 15
 
-                                v.apr || null, v.may || null, v.jun || null,   // 17-19
-                                v.jul || null, v.aug || null, v.sep || null,   // 20-22
-                                v.oct || null, v.nov || null, v.dec || null,   // 23-25
-                                v.jan || null, v.feb || null, v.mar || null,   // 26-28
+                                v.apr || null, v.may || null, v.jun || null,   // 16-18
+                                v.jul || null, v.aug || null, v.sep || null,   // 19-21
+                                v.oct || null, v.nov || null, v.dec || null,   // 22-24
+                                v.jan || null, v.feb || null, v.mar || null,   // 25-27
 
-                                v.status || 'Pending',          // 29
-                                v.remarks || null,              // 30
+                                isPastDate(v.valid_upto) ? 'Completed' : (v.status || 'Pending'),   // 28 (Valid Upto crossed -> Completed)
+                                v.remarks || null,              // 29
 
-                                v.group_slno,                   // 31 Hidden Group ID
-                                v.legal_act_slno                // 32 Hidden Legal Act ID
+                                v.group_slno,                   // 30 Hidden Group ID
+                                v.legal_act_slno                // 31 Hidden Legal Act ID
                             ]);
                         });
 
@@ -521,21 +660,139 @@
                 });
             }
 
-            function dateColumn() {
-                return {
-                    type: 'date',
-                    allowInvalid: false,
-                    dateFormat: 'DD-MM-YYYY',
-                    correctFormat: true,
-                    datePickerConfig: {
-                        firstDay: 1,
-                        format: 'DD-MM-YYYY',
-                        showWeekNumber: true,
-                        numberOfMonths: 1
-                    }
-                };
+            // Valid Upto already crossed (before today)? accepts dd-MM-yyyy or yyyy-MM-dd
+            function isPastDate(value) {
+                if (!value) return false;
+
+                var parts = String(value).trim().substring(0, 10).split('-');
+                if (parts.length !== 3) return false;
+
+                var d = parts[0].length === 4
+                    ? new Date(+parts[0], +parts[1] - 1, +parts[2])
+                    : new Date(+parts[2], +parts[1] - 1, +parts[0]);
+
+                if (isNaN(d.getTime())) return false;
+
+                var today = new Date();
+                today.setHours(0, 0, 0, 0);
+
+                return d < today;
             }
 
+                    function getFinancialYearDateRange() {
+            var fy = $('#fin_year').val();
+            var years = (fy || '').split('-');
+
+            if (years.length !== 2) return null;
+
+            var startYear = parseInt(years[0], 10);
+            var endYear = parseInt(years[1], 10);
+
+            if (isNaN(startYear) || isNaN(endYear)) return null;
+
+            return {
+                minDate: new Date(startYear, 3, 1),  // 01-Apr
+                maxDate: new Date(endYear, 2, 31)    // 31-Mar
+            };
+        }
+
+        function dateColumn(isValidFrom) {
+            var config = {
+                type: 'date',
+                allowInvalid: false,
+                dateFormat: 'DD-MM-YYYY',
+                correctFormat: true,
+                datePickerConfig: {
+                    firstDay: 1,
+                    format: 'DD-MM-YYYY',
+                    showWeekNumber: true,
+                    numberOfMonths: 1
+                }
+            };
+
+            if (isValidFrom) {
+                var range = getFinancialYearDateRange();
+
+                if (range) {
+                    config.datePickerConfig.minDate = range.minDate;
+                    config.datePickerConfig.maxDate = range.maxDate;
+                }
+            }
+
+            return config;
+        }
+                            function calculateLegalActValidUpto(hot, row) {
+
+            var renewalType = hot.getDataAtCell(row, 7);
+            var frequency = hot.getDataAtCell(row, 8);
+            var validFrom = hot.getDataAtCell(row, 11);
+
+            if (!renewalType || !frequency || !validFrom) {
+                hot.setDataAtCell(row, 12, '', 'validUptoCalc');
+                return;
+            }
+
+            frequency = parseInt(frequency, 10);
+
+            if (isNaN(frequency) || frequency <= 0) {
+                hot.setDataAtCell(row, 12, '', 'validUptoCalc');
+                return;
+            }
+
+            var parts = validFrom.toString().split('-');
+
+            if (parts.length !== 3) {
+                hot.setDataAtCell(row, 12, '', 'validUptoCalc');
+                return;
+            }
+
+            var date;
+
+            if (parts[0].length === 4) {
+                date = new Date(+parts[0], +parts[1] - 1, +parts[2]);
+            } else {
+                date = new Date(+parts[2], +parts[1] - 1, +parts[0]);
+            }
+
+            // Validate the parsed date
+            if (isNaN(date.getTime())) {
+                hot.setDataAtCell(row, 12, '', 'validUptoCalc');
+                return;
+            }
+
+            var type = renewalType.toString().trim().toLowerCase();
+
+            if (type === 'days' || type === 'day') {
+                date.setDate(date.getDate() + frequency);
+            }
+            else if (type === 'months' || type === 'month') {
+                date.setMonth(date.getMonth() + frequency);
+
+                // Subtract one day for Months
+                date.setDate(date.getDate() - 1);
+            }
+            else if (type === 'years' || type === 'year') {
+                date.setFullYear(date.getFullYear() + frequency);
+
+                // Subtract one day for Years
+                date.setDate(date.getDate() - 1);
+            }
+            else {
+                hot.setDataAtCell(row, 12, '', 'validUptoCalc');
+                return;
+            }
+
+            var dd = String(date.getDate()).padStart(2, '0');
+            var mm = String(date.getMonth() + 1).padStart(2, '0');
+            var yyyy = date.getFullYear();
+
+            hot.setDataAtCell(
+                row,
+                12,
+                dd + '-' + mm + '-' + yyyy,
+                'validUptoCalc'
+            );
+        }
             function InitializeHandsontable(legalActData) {
 
                 var $container1 = $("#hot");
@@ -551,7 +808,7 @@
 
                     colWidths: [
                         100, 250, 300, 300, 250, 200,
-                        150, 180, 180, 200, 100,
+                        150, 200, 100, 180,
                         150, 130, 130, 150, 150, 180,
                         220, 220, 220, 220, 220, 220,
                         220, 220, 220, 220, 220, 220,
@@ -566,13 +823,12 @@
                         'Rule / Section Applicable',
                         'Regulatory Body',
                         "<span class='mandatory'>Form Nos</span>",
-                        "<span class='mandatory'>Frequency of Renewal Unit</span>",
+                        "Frequency of Renewal Unit",
+                        "Frequency",
                         "<span class='mandatory'>Frequency of Returns</span>",
-                        "<span class='mandatory'>Frequency of Entry / Submission</span>",
-                        "<span class='mandatory'>Frequency</span>",
                         "<span class='mandatory'>Date of Filing</span>",
-                        "<span class='mandatory'>Valid From</span>",
-                        "<span class='mandatory'>Valid Upto</span>",
+                        "Valid From",
+                        "Valid Upto",
                         "<span class='mandatory'>Next Due Date</span>",
                         "<span class='mandatory'>Responsibility</span>",
                         "<span class='mandatory'>Responsible Person</span>",
@@ -598,51 +854,43 @@
 
                         {
                             type: 'dropdown',
-                            source: ['Months', 'Years'],
+                            source: ['Months', 'Years','Days'],
                             strict: true,
                             allowInvalid: false
                         },                 // 7 Frequency of Renewal
-
-                        {
-                            type: 'dropdown',
-                            source: ['Monthly', 'Quarterly', 'Half Yearly', 'Yearly'],
-                            strict: true,
-                            allowInvalid: false
-                        },                 // 8 Frequency of Returns
-
-                        {
-                            type: 'dropdown',
-                            source: ['Monthly', 'Quarterly', 'Half Yearly', 'Yearly'],
-                            strict: true,
-                            allowInvalid: false
-                        },                 // 9 Frequency of Entry / Submission
-
                         {
                             type: 'numeric',
                             numericFormat: { pattern: '0' },
                             allowInvalid: true
-                        },                 // 10 Frequency
+                        },   // 8 Frequency
+                        {
+                            type: 'dropdown',
+                            source: ['Monthly', 'Quarterly', 'Half Yearly', 'Yearly'],
+                            strict: true,
+                            allowInvalid: false
+                        },          // 9 Frequency of Returns
 
-                        { type: 'text' },  // 11 Date of Filing
 
-                        dateColumn(),      // 12 Valid From
+                        { type: 'text' },  // 10 Date of Filing
 
-                        dateColumn(),      // 13 Valid Upto
+                        dateColumn(true),      // 11 Valid From
 
-                        dateColumn(),      // 14 Next Due Date
+                        dateColumn(false),      // 12 Valid Upto
+
+                        dateColumn(),      // 13 Next Due Date
 
                          {
                             type: 'dropdown',
                             source: departments,
                             strict: true,
                             allowInvalid: false
-                        },   // 15 Responsibility
+                        },   // 14 Responsibility
                         {
                             type: 'dropdown',
                             source: employees,
                             strict: true,
                             allowInvalid: false
-                        },                 // 16 Responsible Person
+                        },                 // 15 Responsible Person
 
                         // April to March (file cells)
                         { renderer: fileUploadRenderer, readOnly: true },
@@ -663,22 +911,35 @@
                             source: ['Pending', 'InProgress', 'Completed'],
                             strict: true,
                             allowInvalid: false
-                        },                 // 29 Status
+                        },                 // 28 Status
 
-                        { type: 'text' },  // 30 Remarks
+                        { type: 'text' },  // 29 Remarks
 
                         // Hidden IDs
                         { type: 'numeric', readOnly: true },
                         { type: 'numeric', readOnly: true }
                     ],
 
+                    // Renewal applicable rows are highlighted
+                    cells: function (row, col) {
+                        var props = {};
+                        var src = this.instance ? this.instance.getSourceDataAtRow(row) : null;
+                        var id = (src && src.length) ? src[src.length - 1] : null;
+
+                        if (id && renewalMap[id] !== false) {
+                            props.className = 'row-renewal';
+                        }
+
+                        return props;
+                    },
+
                     beforeKeyDown: function (e) {
 
                         var selected = this.getSelected();
                         var sel = (selected && selected.length) ? selected[selected.length - 1] : null;
 
-                        // Frequency column = 10
-                        if (!sel || sel[1] !== 10 || e.ctrlKey || e.metaKey || e.altKey) {
+                        // Frequency column = 8
+                        if (!sel || sel[1] !== 8 || e.ctrlKey || e.metaKey || e.altKey) {
                             return;
                         }
 
@@ -691,12 +952,45 @@
                     beforeChange: function (changes, source) {
 
                         if (!changes || source === 'loadData') return;
+                                var range = getFinancialYearDateRange();
+
+        if (range) {
+            for (var i = changes.length - 1; i >= 0; i--) {
+
+                if (!changes[i] || changes[i][1] !== 11) continue;
+
+                var value = changes[i][3];
+
+                if (!value) continue;
+
+                var parts = String(value).split('-');
+                var selectedDate;
+
+                if (parts.length !== 3) continue;
+
+                if (parts[0].length === 4) {
+                    selectedDate = new Date(+parts[0], +parts[1] - 1, +parts[2]);
+                } else {
+                    selectedDate = new Date(+parts[2], +parts[1] - 1, +parts[0]);
+                }
+
+                if (selectedDate < range.minDate || selectedDate > range.maxDate) {
+                    changes.splice(i, 1);
+
+                    Swal.fire(
+                        "Invalid Valid From Date",
+                        "Valid From must be between 01-Apr and 31-Mar of the selected Financial Year.",
+                        "warning"
+                    );
+                }
+            }
+        }
 
                         var rejected = false;
 
                         for (var i = changes.length - 1; i >= 0; i--) {
 
-                            if (!changes[i] || changes[i][1] !== 10) continue;
+                            if (!changes[i] || changes[i][1] !== 8) continue;
 
                             var newValue = changes[i][3];
 
@@ -722,6 +1016,46 @@
                             }
                         }
                     },
+                            afterChange: function (changes, source) {
+
+            if (!changes || source === 'loadData' || source === 'statusAuto') {
+                return;
+            }
+
+            // Valid Upto in the past (typed or calculated) -> status Completed, the row stays editable
+            var selfHot = this;
+
+            changes.forEach(function (c) {
+                if (c[1] === 12 && isPastDate(c[3]) && selfHot.getDataAtCell(c[0], 28) !== 'Completed') {
+                    selfHot.setDataAtCell(c[0], 28, 'Completed', 'statusAuto');
+                }
+            });
+
+            if (source === 'validUptoCalc') {
+                return;
+            }
+
+            var rowsToCalculate = [];
+
+            changes.forEach(function (change) {
+
+                var row = change[0];
+                var col = change[1];
+
+                // Recalculate when Renewal Unit, Frequency or Valid From changes
+                if ([7, 8, 11].includes(col)) {
+                    if (rowsToCalculate.indexOf(row) === -1) {
+                        rowsToCalculate.push(row);
+                    }
+                }
+            });
+
+            var instance = this;
+
+            rowsToCalculate.forEach(function (row) {
+                calculateLegalActValidUpto(instance, row);
+            });
+        },
 
                     minSpareRows: 0,
                     outsideClickDeselects: false,
@@ -772,6 +1106,8 @@
                 if (viewOnly) {
                     hot.updateSettings({ readOnly: true, contextMenu: false });
                 }
+
+                syncNaCheckbox();
             }
 
             // ---------------------------------------------------------
@@ -832,20 +1168,22 @@
                     { index: 4, name: 'Rule / Section Applicable' },
                     { index: 5, name: 'Regulatory Body' },
                     { index: 6, name: 'Form Nos' },
-                    { index: 7, name: 'Frequency of Renewal' },
-                    { index: 8, name: 'Frequency of Returns' },
-                    { index: 9, name: 'Frequency of Entry / Submission' },
-                    { index: 10, name: 'Frequency' },
-                    { index: 11, name: 'Date of Filing' },
-                    { index: 12, name: 'Valid From' },
-                    { index: 13, name: 'Valid Upto' },
-                    { index: 14, name: 'Next Due Date' },
-                    { index: 15, name: 'Responsibility' },
-                    { index: 16, name: 'Responsible Person' },
-                    { index: 29, name: 'Status' },
-                    { index: 31, name: 'Group Slno' },
-                    { index: 32, name: 'Legal Act Slno' }
+                    { index: 7, name: 'Frequency of Renewal Unit' },
+                    { index: 8, name: 'Frequency' },
+                    { index: 9, name: 'Frequency of Returns' },
+                    { index: 10, name: 'Date of Filing' },
+                    { index: 11, name: 'Valid From' },
+                    { index: 12, name: 'Valid Upto' },
+                    { index: 13, name: 'Next Due Date' },
+                    { index: 14, name: 'Responsibility' },
+                    { index: 15, name: 'Responsible Person' },
+                    { index: 28, name: 'Status' },
+                    { index: 30, name: 'Group Slno' },
+                    { index: 31, name: 'Legal Act Slno' }
                 ];
+
+                var naSelCol = getSelectedMonthColumn();
+                var naSelInfo = monthColumns.filter(function (m) { return m.col === naSelCol; })[0];
 
                 var validationErrors = [];
                 var frequencyErrors = [];
@@ -853,9 +1191,9 @@
                 data.forEach(function (row, rowIndex) {
 
                     // Skip rows that are not tied to a Legal Act master record
-                    if (!row[32]) return;
+                    if (!row[31]) return;
 
-                    var freqVal = row[10];
+                    var freqVal = row[8];
 
                     if (freqVal !== null &&
                         freqVal !== undefined &&
@@ -866,7 +1204,16 @@
                     }
 
                     if (status === "Y") {
+                        // Renewal not applicable in the master: Frequency of Renewal Unit (7),
+                        // Frequency (8) and Valid Upto (12) are not mandatory
+                        var renewalNotApplicable = isRenewalNaRow(rowIndex);
+
                         mandatoryColumns.forEach(function (column) {
+                            // Renewal not applicable: Renewal Unit (7), Frequency (8), Valid From (11), Valid Upto (12) not mandatory
+                            if (renewalNotApplicable &&
+                                (column.index === 7 || column.index === 8 || column.index === 11 || column.index === 12)) {
+                                return;
+                            }
                             var value = row[column.index];
 
                             if (value === null || value === undefined || String(value).trim() === '') {
@@ -893,8 +1240,8 @@
                     children.push({
 
                         // Legal Act Master and Group references
-                        legal_act_slno: row[32],
-                        group_slno: row[31],
+                        legal_act_slno: row[31],
+                        group_slno: row[30],
                         group_desc: row[0],
 
                         // Legal Act details
@@ -907,31 +1254,35 @@
                         // Compliance details
                         form_no: row[6],
                         freq_renewal: row[7],
-                        freq_returns: row[8],
-                        freq_entry_submission: row[9],
-                        freq: (row[10] === '' || row[10] === undefined) ? null : row[10],
-                        date_of_filing: row[11],
-                        valid_from: row[12],
-                        valid_upto: row[13],
-                        next_due_date: row[14],
-                        responsibility: row[15],
-                        dept_Slno: departmentLookup[row[15]] || null,
-                        responsible_person: row[16],
+                        freq: (row[8] === '' || row[8] === undefined) ? null : row[8],
+                        freq_returns: row[9],
+                        date_of_filing: row[10],
+                        valid_from: row[11],
+                        valid_upto: row[12],
+                        next_due_date: row[13],
+                        responsibility: row[14],
+                        dept_Slno: departmentLookup[row[14]] || null,
+                        responsible_person: row[15],
 
                         // Employee ID
-                        resp_Slno: employeeLookup[row[16]] || null,
+                        resp_Slno: employeeLookup[row[15]] || null,
 
                         // Month file paths are managed by the server (existing files are kept)
                         Apr: null, May: null, Jun: null, Jul: null, Aug: null, Sep: null,
                         Oct: null, Nov: null, Dec: null, Jan: null, Feb: null, Mar: null,
 
-                        status: row[29],
-                        remarks: row[30],
+                        status: row[28],
+                        remarks: row[29],
 
                         submit_status: status,
+                        is_not_applicable: $('#chkNotApplicable').prop('checked'),
                         fin_year: $('#fin_year').val(),
                         month: $('#month').val()
                     });
+
+                    if (naSelInfo && row[naSelCol] === 'NA') {
+                        children[children.length - 1][naSelInfo.field] = 'NA';
+                    }
 
                     childSourceRows.push(rowIndex);
                 });
@@ -967,6 +1318,7 @@
                     fin_year: $('#fin_year').val(),
                     month: $('#month').val(),
                     submit_status: status,
+                    is_not_applicable: $('#chkNotApplicable').prop('checked'),
                     children: children
                 };
 

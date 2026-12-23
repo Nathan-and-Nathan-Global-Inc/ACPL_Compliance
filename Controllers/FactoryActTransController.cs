@@ -207,6 +207,29 @@ namespace compliance.Controllers
                     });
                 }
 
+                // Rows still valid beyond this financial year keep the previous year's
+                // Frequency of Renewal, Frequency, Valid From and Valid Upto (frozen on screen)
+                if (TryGetFactoryFyRange(model.fin_year, out _, out var newFyEnd))
+                {
+                    var prevRows = GetPreviousFyChildren(model.fin_year);
+                    var masterRenewal = _db.SelectAll<Class_factory_act_master>()
+                        .ToDictionary(x => x.factory_act_slno, x => x.is_renewal_appl);
+
+                    foreach (var child in model.children)
+                    {
+                        if (!prevRows.TryGetValue(child.factory_act_slno, out var pc)) continue;
+                        if (masterRenewal.TryGetValue(child.factory_act_slno, out var renewal) && !renewal) continue;
+
+                        var pvu = ParseFactoryDate(pc.valid_upto);
+                        if (pvu == null || pvu.Value.Date <= newFyEnd) continue;
+
+                        child.freq_renewal = pc.freq_renewal;
+                        child.freq = pc.freq;
+                        child.valid_from = pc.valid_from;
+                        child.valid_upto = pc.valid_upto;
+                    }
+                }
+
                 // Prepare header
                 var header = new Class_factory_act_hdr
                 {
@@ -292,10 +315,29 @@ namespace compliance.Controllers
                 var factoryAct = _db.SelectById<Class_factory_act_hdr>(sl);
 
                 if (factoryAct == null)
-                {
                     return NotFound();
+
+                ViewBag.HideSubmitButton = false;
+
+                var parts = (factoryAct.fin_year ?? "").Split('-');
+
+                if (parts.Length == 2 &&
+                    int.TryParse(parts[0], out int startYear))
+                {
+                    string nextFy = $"{startYear + 1}-{startYear + 2}";
+
+                    var nextFyHeader = _db.GetDatabase()
+                        .FirstOrDefault<Class_factory_act_hdr>(
+                            "WHERE fin_year = @0", nextFy);
+
+                    // Hide previous FY Submit only when next FY is entered
+                    if (nextFyHeader != null)
+                    {
+                        ViewBag.HideSubmitButton = true;
+                    }
                 }
 
+                // Always display the requested financial year's record
                 return View(factoryAct);
             }
             catch (Exception ex)
@@ -307,9 +349,6 @@ namespace compliance.Controllers
                 return RedirectToAction(nameof(Index));
             }
         }
-
-
-
         [HttpPost]
         [ValidateAntiForgeryToken]
         public IActionResult UpdateFactoryAct([FromBody] FactoryActTransSaveModel model)
@@ -441,6 +480,53 @@ namespace compliance.Controllers
                     .Where(x => x.fact_act_hdr_slno == model.fact_act_hdr_slno)
                     .ToList();
 
+                // Frozen rows cannot be changed: keep the saved values (status Completed when it expired in this year)
+                var prevChildren = GetPreviousFyChildren(header.fin_year);
+                var renewalMap = _db.SelectAll<Class_factory_act_master>()
+                    .ToDictionary(x => x.factory_act_slno, x => x.is_renewal_appl);
+
+                foreach (var child in model.children)
+                {
+                    var saved = existingChildren.FirstOrDefault(x => x.factory_act_slno == child.factory_act_slno);
+                    if (saved == null) continue;
+
+                    prevChildren.TryGetValue(child.factory_act_slno, out var prevChild);
+
+                    int kind = GetFactoryFreezeKind(
+                        header.fin_year,
+                        saved.valid_upto,
+                        prevChild != null ? prevChild.valid_upto : null,
+                        !renewalMap.TryGetValue(child.factory_act_slno, out var ra) || ra);
+
+                    if (kind == 0) continue;
+
+                    // Carried from the previous year and still valid beyond this year:
+                    // only these four columns are frozen, everything else (status too) is editable
+                    if (kind == 2)
+                    {
+                        child.freq_renewal = saved.freq_renewal;
+                        child.freq = saved.freq;
+                        child.valid_from = saved.valid_from;
+                        child.valid_upto = saved.valid_upto;
+                        continue;
+                    }
+
+                    child.form_no = saved.form_no;
+                    child.freq_renewal = saved.freq_renewal;
+                    child.freq = saved.freq;
+                    child.date_of_filing = saved.date_of_filing;
+                    child.valid_from = saved.valid_from;
+                    child.valid_upto = saved.valid_upto;
+                    child.next_due_date = saved.next_due_date;
+                    child.responsibility = saved.responsibility;
+                    child.dept_slno = saved.dept_slno;
+                    child.responsible_person = saved.responsible_person;
+                    child.resp_Slno = saved.resp_Slno;
+                    child.remarks = saved.remarks;
+                    child.file_upload = saved.file_upload;
+                    child.status = kind == 1 ? "Completed" : saved.status;
+                }
+
                 // Update header details
                 header.entry_dt = model.entry_dt;
                 header.fin_year = model.fin_year;
@@ -556,8 +642,24 @@ namespace compliance.Controllers
         }
 
         // ---------------- File upload (optional file per requirement row) ----------------
-        private string UploadFolder =>
-            Path.Combine(_env.ContentRootPath, "Uploads", "FactoryAct");
+        // appsettings.json -> "FileUpload": { "FactoryActPath": "D:\\AppFiles\\FactoryAct" }
+        // Absolute path, or relative to the application folder. Default: <app folder>\Uploads\FactoryAct
+        private string UploadFolder
+        {
+            get
+            {
+                string configured = _config["FileUpload:FactoryActPath"];
+
+                if (string.IsNullOrWhiteSpace(configured))
+                    return Path.Combine(_env.ContentRootPath, "Uploads", "FactoryAct");
+
+                configured = configured.Trim();
+
+                return Path.IsPathRooted(configured)
+                    ? configured
+                    : Path.Combine(_env.ContentRootPath, configured);
+            }
+        }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -689,7 +791,8 @@ namespace compliance.Controllers
                         legal_requirement = x.legal_requirement,
                         compliance_rule_act_reference = x.compliance_rule_act_reference,
                         compliance_approving_authority = x.compliance_approving_authority,
-                        appointed_competent_person = x.appointed_competent_person
+                        appointed_competent_person = x.appointed_competent_person,
+                        is_renewal_appl = x.is_renewal_appl
                     })
                     .ToList();
 
@@ -702,12 +805,93 @@ namespace compliance.Controllers
             }
         }
 
+        // ---------------- Freeze rules ----------------
+        //  1 = valid upto fell inside this financial year and is already past -> frozen, status Completed
+        //  2 = carried forward from the previous financial year, unchanged and still valid beyond this
+        //      financial year -> only Frequency of Renewal, Frequency, Valid From, Valid Upto are frozen
+        //  0 = editable
+        private static int GetFactoryFreezeKind(string finYear, string validUpto, string prevValidUpto, bool renewalApplicable)
+        {
+            if (!renewalApplicable) return 0;
+
+            var vu = ParseFactoryDate(validUpto);
+            if (vu == null || !TryGetFactoryFyRange(finYear, out var fyStart, out var fyEnd)) return 0;
+
+            DateTime d = vu.Value.Date;
+
+            if (d >= fyStart && d < DateTime.Today) return 1;
+
+            if (d > fyEnd)
+            {
+                var pv = ParseFactoryDate(prevValidUpto);
+                if (pv != null && pv.Value.Date == d) return 2;
+            }
+
+            return 0;
+        }
+
+        private static DateTime? ParseFactoryDate(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return null;
+
+            string[] formats =
+            {
+                "dd-MM-yyyy", "yyyy-MM-dd", "yyyy-MM-ddTHH:mm:ss", "yyyy-MM-dd HH:mm:ss",
+                "dd/MM/yyyy", "dd.MM.yyyy"
+            };
+
+            return DateTime.TryParseExact(value.Trim(), formats, CultureInfo.InvariantCulture,
+                                          DateTimeStyles.None, out var d) ? d : (DateTime?)null;
+        }
+
+        // "2026-2027" -> 01-04-2026 .. 31-03-2027
+        private static bool TryGetFactoryFyRange(string finYear, out DateTime start, out DateTime end)
+        {
+            start = end = DateTime.MinValue;
+
+            var p = (finYear ?? "").Split('-');
+            if (p.Length != 2 || !int.TryParse(p[0], out int y1) || !int.TryParse(p[1], out int y2))
+                return false;
+
+            start = new DateTime(y1, 4, 1);
+            end = new DateTime(y2, 3, 31);
+            return true;
+        }
+
+        // Saved rows of the financial year before the given one, by Factory Act master id
+        private Dictionary<int, Class_factory_act_child> GetPreviousFyChildren(string finYear)
+        {
+            var result = new Dictionary<int, Class_factory_act_child>();
+
+            var p = (finYear ?? "").Split('-');
+            if (p.Length != 2 || !int.TryParse(p[0], out int y)) return result;
+
+            string prevFy = $"{y - 1}-{y}";
+
+            var prevHdr = _db.GetDatabase()
+                .FirstOrDefault<Class_factory_act_hdr>("WHERE fin_year = @0", prevFy);
+            if (prevHdr == null) return result;
+
+            foreach (var g in _db.SelectAll<Class_factory_act_child>()
+                .Where(x => x.fact_act_hdr_slno == prevHdr.fact_act_hdr_slno)
+                .GroupBy(x => x.factory_act_slno))
+            {
+                result[g.Key] = g.OrderByDescending(x => x.fact_act_chd_slno).First();
+            }
+
+            return result;
+        }
+
         [HttpGet]
         public IActionResult GetFactoryActChildList(int sl)
         {
             try
             {
-                var children = (
+                var hdr = _db.SelectById<Class_factory_act_hdr>(sl);
+                string finYear = hdr != null ? hdr.fin_year : null;
+                var prev = GetPreviousFyChildren(finYear);
+
+                var joined = (
                     from master in _db.SelectAll<Class_factory_act_master>()
                         .Where(x => !x.del_status)
 
@@ -718,7 +902,23 @@ namespace compliance.Controllers
 
                     from child in childGroup.DefaultIfEmpty()
 
-                    select new
+                    select new { master, child }
+                ).ToList();
+
+                var children = joined.Select(x =>
+                {
+                    var master = x.master;
+                    var child = x.child;
+
+                    prev.TryGetValue(master.factory_act_slno, out var prevChild);
+
+                    int kind = child != null
+                        ? GetFactoryFreezeKind(finYear, child.valid_upto,
+                                               prevChild != null ? prevChild.valid_upto : null,
+                                               master.is_renewal_appl)
+                        : 0;
+
+                    return new
                     {
                         fact_act_chd_slno = child != null
                             ? child.fact_act_chd_slno : 0,
@@ -730,6 +930,7 @@ namespace compliance.Controllers
                         compliance_rule_act_reference = master.compliance_rule_act_reference,
                         compliance_approving_authority = master.compliance_approving_authority,
                         appointed_competent_person = master.appointed_competent_person,
+                        is_renewal_appl = master.is_renewal_appl,
 
                         // Existing child values, otherwise empty
                         form_no = child != null ? child.form_no : null,
@@ -745,15 +946,18 @@ namespace compliance.Controllers
                         responsible_person = child != null ? child.responsible_person : null,
                         resp_Slno = child != null ? child.resp_Slno : (int?)null,
 
-                        status = child != null ? child.status : null,
+                        status = kind == 1 ? "Completed" : (child != null ? child.status : "Pending"),
                         remarks = child != null ? child.remarks : null,
                         file_upload = child != null ? child.file_upload : null,
 
                         submit_status = child != null ? child.submit_status : null,
 
+                        is_frozen = kind == 1,
+                        is_dates_frozen = kind == 2,
+
                         factory_act_slno = master.factory_act_slno
-                    }
-                ).ToList();
+                    };
+                }).ToList();
 
                 return Json(children);
             }
@@ -766,6 +970,71 @@ namespace compliance.Controllers
                     success = false,
                     message = "Error loading Factory Act records."
                 });
+            }
+        }
+
+        // GET: /FactoryActTrans/GetFactoryActCarryForward?fin_year=2027-2028
+        // Create screen for a new financial year: every row is filled with the previous year's values.
+        // Every row starts with status Pending. Rows still valid beyond the new year have only
+        // Frequency of Renewal, Frequency, Valid From and Valid Upto frozen.
+        [HttpGet]
+        public IActionResult GetFactoryActCarryForward(string fin_year)
+        {
+            try
+            {
+                var prev = GetPreviousFyChildren(fin_year);
+                bool haveRange = TryGetFactoryFyRange(fin_year, out var fyStart, out var fyEnd);
+
+                var masters = _db.SelectAll<Class_factory_act_master>()
+                    .Where(x => !x.del_status)
+                    .ToList();
+
+                var rows = new List<object>();
+
+                foreach (var master in masters)
+                {
+                    prev.TryGetValue(master.factory_act_slno, out var c);
+
+                    var vu = c != null ? ParseFactoryDate(c.valid_upto) : null;
+
+                    bool frozen = c != null && haveRange && master.is_renewal_appl &&
+                                  vu != null && vu.Value.Date > fyEnd;
+
+                    rows.Add(new
+                    {
+                        factory_act_slno = master.factory_act_slno,
+                        legal_requirement = master.legal_requirement,
+                        compliance_rule_act_reference = master.compliance_rule_act_reference,
+                        compliance_approving_authority = master.compliance_approving_authority,
+                        appointed_competent_person = master.appointed_competent_person,
+                        is_renewal_appl = master.is_renewal_appl,
+
+                        form_no = c != null ? c.form_no : null,
+                        freq_renewal = c != null ? c.freq_renewal : null,
+                        freq = c != null ? c.freq : null,
+                        date_of_filing = c != null ? c.date_of_filing : null,
+                        valid_from = c != null ? c.valid_from : null,
+                        valid_upto = c != null ? c.valid_upto : null,
+                        next_due_date = c != null ? c.next_due_date : null,
+                        responsibility = c != null ? c.responsibility : null,
+                        responsible_person = c != null ? c.responsible_person : null,
+                        remarks = c != null ? c.remarks : null,
+                        file_upload = c != null ? c.file_upload : null,
+
+                        // every row starts as Pending (rows Completed last year too)
+                        status = "Pending",
+
+                        is_frozen = false,
+                        is_dates_frozen = frozen
+                    });
+                }
+
+                return Json(rows);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error loading previous financial year values");
+                return StatusCode(500, new { message = "Unable to load the previous financial year values." });
             }
         }
 
@@ -791,11 +1060,23 @@ namespace compliance.Controllers
 
                 if (existingRecord != null)
                 {
+                    if (existingRecord.submit_status != "Y")
+                    {
+                        return Json(new
+                        {
+                            exists = true,
+                            redirectUrl = Url.Action(
+                                "Edit",
+                                "FactoryActTrans",
+                                new { sl = existingRecord.fact_act_hdr_slno })
+                        });
+                    }
+
                     return Json(new
                     {
                         exists = true,
-                        message = "Data already present for financial year " + financialYear,
-                        id = existingRecord.fact_act_hdr_slno
+                        submitted = true,
+                        message = "Data already submitted for financial year " + financialYear
                     });
                 }
 
