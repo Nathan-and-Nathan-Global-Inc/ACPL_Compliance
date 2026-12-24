@@ -94,8 +94,8 @@ namespace compliance.Controllers
         // GET: /Legal Acts/Details/5
         public IActionResult Details(int sl)
         {
-            var legalact= _db.SelectById<Class_certi_comp_tracker>(sl);
-            if (legalact== null || legalact.del_status)
+            var legalact = _db.SelectById<Class_certi_comp_tracker>(sl);
+            if (legalact == null || legalact.del_status)
             {
                 return NotFound();
             }
@@ -140,8 +140,8 @@ namespace compliance.Controllers
             }
 
             try
-            { 
-                model.created_by= clsemp.empl_slno;
+            {
+                model.created_by = clsemp.empl_slno;
                 model.created_dt = DateTime.Now;
                 model.del_status = false;
                 if (string.IsNullOrWhiteSpace(model.calib_donedt))
@@ -173,14 +173,7 @@ namespace compliance.Controllers
                 // Calculate due date on server
                 DateTime calibrationDate = DateTime.Parse(model.calib_donedt);
 
-                model.calib_duedt = model.freq_desc switch
-                {
-                    "Days" => calibrationDate.AddDays(model.freq_no).ToString("yyyy-MM-dd"),
-                    "Weeks" => calibrationDate.AddDays(model.freq_no * 7).ToString("yyyy-MM-dd"),
-                    "Months" => calibrationDate.AddMonths(model.freq_no).ToString("yyyy-MM-dd"),
-                    "Years" => calibrationDate.AddYears(model.freq_no).ToString("yyyy-MM-dd"),
-                    _ => string.Empty
-                };
+                model.calib_duedt = CalcDueDate(calibrationDate, model.freq_no, model.freq_desc);
                 var agency = _db.SelectById<Class_agency_master>(model.agency_slno);
                 if (agency == null)
                 {
@@ -303,14 +296,7 @@ namespace compliance.Controllers
                 model.modified_dt = DateTime.Now;
 
                 // Calculate due date on the server
-                model.calib_duedt = model.freq_desc switch
-                {
-                    "Days" => calibrationDate.AddDays(model.freq_no).ToString("yyyy-MM-dd"),
-                    "Weeks" => calibrationDate.AddDays(model.freq_no * 7).ToString("yyyy-MM-dd"),
-                    "Months" => calibrationDate.AddMonths(model.freq_no).ToString("yyyy-MM-dd"),
-                    "Years" => calibrationDate.AddYears(model.freq_no).ToString("yyyy-MM-dd"),
-                    _ => string.Empty
-                };
+                model.calib_duedt = CalcDueDate(calibrationDate, model.freq_no, model.freq_desc);
                 var agency = _db.SelectById<Class_agency_master>(model.agency_slno);
                 if (agency == null)
                 {
@@ -342,8 +328,8 @@ namespace compliance.Controllers
         // GET: /Legal Acts/Delete/5
         public IActionResult Delete(int sl)
         {
-            var legalact= _db.SelectById<Class_certi_comp_tracker>(sl);
-            if (legalact== null || legalact.del_status)
+            var legalact = _db.SelectById<Class_certi_comp_tracker>(sl);
+            if (legalact == null || legalact.del_status)
             {
                 return NotFound();
             }
@@ -357,8 +343,8 @@ namespace compliance.Controllers
         {
             try
             {
-                var legalact= _db.SelectById<Class_certi_comp_tracker>(id);
-                if (legalact== null)
+                var legalact = _db.SelectById<Class_certi_comp_tracker>(id);
+                if (legalact == null)
                 {
                     return NotFound();
                 }
@@ -381,6 +367,23 @@ namespace compliance.Controllers
             ViewBag.group_desc = _db.SelectAll<Class_group_master>()
                 .Where(t => t.del_status == false)
                 .ToList();
+        }
+
+        // Due date rule (same as the JavaScript in the Create/Edit views):
+        // Days/Weeks = done date + period; Months/Years = day before the anniversary
+        // (18-10-2026 + 1 month = 17-11-2026, + 1 year = 17-10-2027)
+        private static string CalcDueDate(DateTime done, int freqNo, string freqDesc)
+        {
+            DateTime due;
+            switch (freqDesc)
+            {
+                case "Days": due = done.AddDays(freqNo); break;
+                case "Weeks": due = done.AddDays(freqNo * 7); break;
+                case "Months": due = done.AddMonths(freqNo).AddDays(-1); break;
+                case "Years": due = done.AddYears(freqNo).AddDays(-1); break;
+                default: return string.Empty;
+            }
+            return due.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
 
         // Same act name + same activity description = duplicate
@@ -492,7 +495,7 @@ namespace compliance.Controllers
                         ws.Cells[row, 7].Style.Numberformat.Format = "dd-MM-yyyy";
 
                         // I - Remarks
-                        ws.Cells[row, 9].Value = item.remarks;
+                        ws.Cells[row, 8].Value = item.remarks;
                     }
 
                     // Apply borders to all populated data cells
