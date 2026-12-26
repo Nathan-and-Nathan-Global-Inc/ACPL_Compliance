@@ -65,6 +65,25 @@ namespace ams.Controllers
                 {
                     var due = ParseDate(c.calib_duedt);
                     var days = due.HasValue ? (int)Math.Floor((due.Value.Date - today).TotalDays) : 9999;
+                    var isPending = string.Equals(c.status?.Trim(), "Pending", StringComparison.OrdinalIgnoreCase);
+
+                    string computedStatus;
+                    if (due.HasValue && days < 0 && isPending)
+                    {
+                        computedStatus = "Overdue";
+                        vm.CertOverdue++;
+                    }
+                    else if (due.HasValue && days >= 0 && days <= 30 && isPending)
+                    {
+                        computedStatus = "Due soon";
+                        vm.CertDueSoon++;
+                    }
+                    else
+                    {
+                        computedStatus = "Healthy";
+                        vm.CertHealthy++;
+                    }
+
                     var item = new DashboardDueItem
                     {
                         Module = "Certificate",
@@ -72,29 +91,20 @@ namespace ams.Controllers
                         Reference = c.certificate_no ?? "-",
                         DueDate = due.HasValue ? due.Value.ToString("dd-MMM-yyyy") : (c.calib_duedt ?? "-"),
                         DaysLeft = days,
-                        Status = days < 0 ? "Overdue" : (days <= 30 ? "Due soon" : "Healthy"),
+                        Status = computedStatus,
                         Link = Url.Action("Details", "CertComplTracker", new { sl = c.slno }) ?? "#"
                     };
 
-                    if (!due.HasValue)
+                    if (computedStatus == "Overdue")
                     {
-                        vm.CertHealthy++;
-                    }
-                    else if (due.Value.Date < today)
-                    {
-                        vm.CertOverdue++;
                         vm.OverdueItems.Add(item);
                     }
-                    else if (due.Value.Date <= soonLimit)
+                    else if (computedStatus == "Due soon")
                     {
-                        vm.CertDueSoon++;
                         vm.DueSoonItems.Add(item);
                     }
-                    else
-                    {
-                        vm.CertHealthy++;
-                    }
                 }
+
             }
             catch (Exception ex)
             {

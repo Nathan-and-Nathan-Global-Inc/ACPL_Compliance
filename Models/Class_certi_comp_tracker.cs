@@ -59,6 +59,9 @@ public class Class_certi_comp_tracker : IDisposable
     [Display(Name = "Del Status")]
     public bool del_status { get; set; }
 
+    [Display(Name = "Status")]
+    public string? status { get; set; }
+
     #region IDisposable Support
 
     private bool disposedValue;

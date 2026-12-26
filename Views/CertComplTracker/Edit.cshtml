@@ -166,19 +166,34 @@
                                             </div>
                                         </div>
                                     </div>
-
-                                    <!-- Calibration Done Date -->
                                     <div class="mb-3">
-                                        <label asp-for="calib_donedt" class="form-label mandatory fw-semibold">
-                                            Calibration Done On
-                                        </label>
-                                        <input asp-for="calib_donedt"
-                                               type="date"
-                                               class="form-control"
-                                               id="calib_donedt"
-                                               max="@DateTime.Today.ToString("yyyy-MM-dd")"
-                                               required />
-                                        <span asp-validation-for="calib_donedt" class="text-danger small"></span>
+                                        <div class="row g-2">
+                                            <!-- Status -->
+                                            <div class="col-6">
+                                                <label asp-for="status" class="form-label mandatory fw-semibold">Status</label>
+                                                <select asp-for="status" class="form-select w-100" id="status" required>
+                                                    <option value="">Select Status</option>
+                                                    <option value="Pending">Pending</option>
+                                                    <option value="In-Progress">In-Progress</option>
+                                                    <option value="Completed">Completed</option>
+                                                </select>
+                                                <span asp-validation-for="status" class="text-danger small"></span>
+                                            </div>
+                                            <!-- Calibration Done on -->
+                                            <div class="col-6">
+                                                <label asp-for="calib_donedt" class="form-label mandatory fw-semibold">
+                                                    Calibration Done On
+                                                </label>
+                                                <input asp-for="calib_donedt"
+                                                       type="date"
+                                                       class="form-control"
+                                                       id="calib_donedt"
+                                                       max="@DateTime.Today.ToString("yyyy-MM-dd")"
+                                                       required />
+                                                <span asp-validation-for="calib_donedt" class="text-danger small"></span>
+                                            </div>
+                                        </div>
+
                                     </div>
 
                                     <!-- Calibration Due Date -->

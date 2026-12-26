@@ -17,7 +17,6 @@ namespace compliance.Controllers
         private readonly ILogger<CertComplTrackerController> _logger;
         private readonly IWebHostEnvironment _webHostEnvironment;
         private object _env;
-
         public CertComplTrackerController(ILogger<CertComplTrackerController> logger, DBClass db, IWebHostEnvironment webHostEnvironment)
         {
             _logger = logger;
@@ -26,70 +25,37 @@ namespace compliance.Controllers
         }
 
         // GET: /CertComplTracker
-        public IActionResult Index(string? status)
+        public ActionResult Index(string? status = "all")
         {
-            try
-            {
-                var today = DateTime.Today;
-                var soonLimit = today.AddDays(30);
-                var filter = (status ?? "all").Trim().ToLowerInvariant();
+            var today = DateTime.Today;
+            var filter = (status ?? "all").Trim().ToLowerInvariant();
 
-                var certcompltrack = _db.SelectAll<Class_certi_comp_tracker>()
-                    .Where(t => t.del_status == false)
-                    .ToList();
+            var certs = _db.SelectAll<Class_certi_comp_tracker>()
+                .Where(x => !x.del_status)
+                .ToList();
+
+            var filteredCerts = certs.Where(c =>
+            {
+                var due = ParseDate(c.calib_duedt);
+                var days = due.HasValue ? (int)Math.Floor((due.Value.Date - today).TotalDays) : 9999;
+                var isPending = string.Equals(c.status?.Trim(), "Pending", StringComparison.OrdinalIgnoreCase);
 
                 if (filter == "overdue")
-                {
-                    certcompltrack = certcompltrack
-                        .Where(t => { var d = ParseDate(t.calib_duedt); return d.HasValue && d.Value.Date < today; })
-                        .ToList();
-                }
-                else if (filter == "due" || filter == "duesoon" || filter == "due-soon")
-                {
-                    filter = "due";
-                    certcompltrack = certcompltrack
-                        .Where(t => { var d = ParseDate(t.calib_duedt); return d.HasValue && d.Value.Date >= today && d.Value.Date <= soonLimit; })
-                        .ToList();
-                }
-                else if (filter == "healthy")
-                {
-                    certcompltrack = certcompltrack
-                        .Where(t =>
-                        {
-                            var d = ParseDate(t.calib_duedt);
-                            return !d.HasValue || d.Value.Date > soonLimit;
-                        })
-                        .ToList();
-                }
-                else
-                {
-                    filter = "all";
-                }
+                    return due.HasValue && days < 0 && isPending;
 
-                certcompltrack = certcompltrack
-                    .OrderBy(t => ParseDate(t.calib_duedt) ?? DateTime.MaxValue)
-                    .ThenBy(t => t.equipment)
-                    .ToList();
+                if (filter == "due")
+                    return due.HasValue && days >= 0 && days <= 30 && isPending;
 
-                ViewBag.StatusFilter = filter;
-                ViewBag.StatusLabel = filter switch
-                {
-                    "overdue" => "Overdue",
-                    "due" => "Due Soon (30 days)",
-                    "healthy" => "Healthy",
-                    _ => "All"
-                };
-                return View(certcompltrack);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error loading certificate compliance tracker");
-                TempData["msg"] = "Error loading certificate compliance tracker";
-                ViewBag.StatusFilter = "all";
-                ViewBag.StatusLabel = "All";
-                return View(Enumerable.Empty<Class_certi_comp_tracker>());
-            }
+                if (filter == "healthy")
+                    return !due.HasValue || !isPending || days > 30;
+
+                return true; // "all"
+            }).ToList();
+
+            ViewBag.SelectedStatus = filter;
+            return View(filteredCerts);
         }
+
 
         // GET: /Legal Acts/Details/5
         public IActionResult Details(int sl)
