@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Http;
 
-namespace prvalid.Services
+namespace compliance.Services
 {
     public static class FileUploadStore
     {

@@ -38,7 +38,7 @@
     <script src="~/js/site.js" asp-append-version="true"></script>
 </head>
 <body>
-    @inject acpl_startup.Services.UserAccessService UserAccessService
+    @inject compliance.Services.UserAccessService UserAccessService
     @inject Microsoft.AspNetCore.Http.IHttpContextAccessor HttpContextAccessor
 
     @{
@@ -61,7 +61,7 @@
     <header>
         <nav class="navbar navbar-expand-sm navbar-toggleable-sm border-bottom box-shadow mb-3">
             <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">
+                <a class="navbar-brand" asp-area="" asp-controller="Dashboard" asp-action="Index">
                     <img src="~/logo.png" />&nbsp;<span style="font-size: 1.5em;font-weight:800">Compliance</span>&nbsp;
 
                 </a>

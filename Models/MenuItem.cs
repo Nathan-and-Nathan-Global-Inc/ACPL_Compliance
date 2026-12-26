@@ -1,4 +1,4 @@
-﻿namespace docusys_2.Models
+﻿namespace compliance.models
 {
     public class MenuItem
     {

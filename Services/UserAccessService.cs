@@ -1,11 +1,10 @@
-﻿
-using CommonClassLibrary;
+﻿using CommonClassLibrary;
 using MasterClass.Models;
 using SupermarketRepository;
 using System.Collections.Generic;
 using System.Security.Claims;
 
-namespace acpl_startup.Services
+namespace compliance.Services
 {
     public class UserAccessService
     {
@@ -15,7 +14,7 @@ namespace acpl_startup.Services
         private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly MasterCrudClass _masterCrudClass;
 
-        public UserAccessService(ILogger<UserAccessService> _logger, DBClass _db, 
+        public UserAccessService(ILogger<UserAccessService> _logger, DBClass _db,
             ILogger<MasterRepository> _masterlogger, IHttpContextAccessor httpContextAccessor,
             MasterCrudClass masterClass)
         {
@@ -47,47 +46,16 @@ namespace acpl_startup.Services
         {
             var context = _httpContextAccessor.HttpContext;
 
-            try
+            string sql = "SELECT TOP 1 * FROM settings";
+            var settingsList = _masterCrudClass.SelectBySQL<Class_settings>(sql).ToList();
+
+            if (settingsList.Count > 0)
             {
-                string sql = "SELECT TOP 1 * FROM settings";
-                var settingsList = _masterCrudClass.SelectBySQL<Class_settings>(sql).ToList();
-
-                if (settingsList.Count > 0 && settingsList[0] != null)
-                {
-                    var settings = settingsList[0];
-
-                    // Set session values with null checks
-                    if (!string.IsNullOrEmpty(settings.base_url))
-                    {
-                        context.Session.SetString("MainDashboard", settings.base_url + "dqms/Dashboard?sl=" + userId);
-                        context.Session.SetString("MainHome", settings.base_url + "dqms/Home?sl=" + userId);
-                        context.Session.SetString("LogoutUrl", settings.base_url + "dqms/Logout");
-                        context.Session.SetString("ChangePasswordUrl", settings.base_url + "dqms/ChangePwd?sl=" + userId);
-                    }
-
-                    // Set timeout with validation
-                    int timeoutMinutes = 20; // Default value
-                    if (settings.sessionTimeOut_mins > 0 && settings.sessionTimeOut_mins <= 1440)
-                    {
-                        timeoutMinutes = settings.sessionTimeOut_mins;
-                    }
-                    context.Session.SetString("TimeOutMins", timeoutMinutes.ToString());
-                }
-                else
-                {
-                    // Set default values if no settings found
-                    context.Session.SetString("TimeOutMins", "20");
-                    context.Session.SetString("LogoutUrl", "/Home/Index");
-                    context.Session.SetString("ChangePasswordUrl", "/Home/Index");
-                }
-            }
-            catch (Exception ex)
-            {
-                // Log error and set default values
-                logger.LogError(ex, "Error fetching settings from database");
-                context.Session.SetString("TimeOutMins", "20");
-                context.Session.SetString("LogoutUrl", "/Home/Index");
-                context.Session.SetString("ChangePasswordUrl", "/Home/Index");
+                context.Session.SetString("MainDashboard", settingsList[0].base_url + "dqms/Dashboard");
+                context.Session.SetString("TimeOutMins", settingsList[0].sessionTimeOut_mins.ToString());
+                context.Session.SetString("LogoutUrl", settingsList[0].base_url + "dqms/Logout");
+                context.Session.SetString("ChangePasswordUrl", settingsList[0].base_url + "dqms/ChangePassword");
+                context.Session.SetString("MainHome", settingsList[0].base_url + "dqms/Home?sl=" + userId);
             }
 
             using (MasterRepository mr = new MasterRepository(_masterCrudClass, masterlogger))

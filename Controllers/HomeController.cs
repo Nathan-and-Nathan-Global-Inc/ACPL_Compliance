@@ -1,15 +1,17 @@
-using ams.Models;
+using compliance.Services;
+using compliance.models;
 using CommonClassLibrary;
+using MasterClass.Models;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
 using Newtonsoft.Json;
 using NPoco;
-using System.Diagnostics;
 using SupermarketRepository;
+using System.Diagnostics;
 using System.Text;
-using MasterClass.Models;
 
-namespace ams.Controllers
+namespace compliance.Controllers
 {
     public class HomeController : Controller
     {
@@ -18,16 +20,16 @@ namespace ams.Controllers
         public readonly ILogger<MasterRepository> masterlogger;
         private readonly MasterCrudClass _masterCrudClass;
         private readonly IConfiguration _configuration;
-        public HomeController(ILogger<HomeController> _logger, 
-            DBClass _db, 
-            ILogger<MasterRepository> _masterlogger, 
-            MasterCrudClass masterClass,
-            IConfiguration configuration)
+        private readonly IUserSessionService _userSessionService;
+        public HomeController(ILogger<HomeController> _logger, DBClass _db,
+            ILogger<MasterRepository> _masterlogger, MasterCrudClass masterClass,
+            IConfiguration configuration, IUserSessionService userSessionService)
         {
             logger = _logger;
             masterlogger = _masterlogger;
             _crudRepository = _db;
             _crudRepository.LogLastCommand = true;
+            _userSessionService = userSessionService;
             _crudRepository.GetCommand += Dbc_GetCommand;
             _crudRepository.MailSendingRequested += Dbc_MailSendingRequested;
             _crudRepository.UseExperimentalFeature = true;
@@ -47,32 +49,94 @@ namespace ams.Controllers
             logger.LogInformation(e.CommandText);
         }
 
-        public IActionResult Index(int? sl)
+        public async Task<IActionResult> Index(int? sl)
         {
-            if (sl == null)
+            try
             {
-                sl = int.Parse(_configuration["AppSettings:EmpSl"] ?? "1");
-            }
+                int userId = 0;
 
-            int? plantslno = 1;
-            using (MasterRepository mr = new MasterRepository(_masterCrudClass, masterlogger))
-            {
-                Class_employees clsemp = mr.EmployeeDetails((int)sl);
-                if (clsemp != null)
+                // Try to get user ID
+                if (sl.HasValue && sl.Value > 0)
                 {
-                    plantslno = clsemp.plant_slno;
-
-                    // add the user details to session
-                    HttpContext.Session.SetString("User", JsonConvert.SerializeObject(clsemp));
-                    HttpContext.Session.SetString("_Name", clsemp.empl_name);
-                    HttpContext.Session.SetString("UserSlno", clsemp.empl_slno.ToString());
-                    HttpContext.Session.SetString("plantslno", clsemp.plant_slno.ToString());
-
-                    // redirect to doclist/index
-                    return RedirectToAction("Index", "Dashboard");
+                    userId = sl.Value;
                 }
-                // redirect to doclist/index
-                return RedirectToAction("Index", "Dashboard");
+                else if (_userSessionService.IsUserAuthenticated())
+                {
+                    userId = _userSessionService.GetCurrentUserId();
+                }
+                else if (Request.Cookies.TryGetValue("empl_slno", out string cookieUserId) &&
+                    int.TryParse(cookieUserId, out int parsedId))
+                {
+                    userId = parsedId;
+                }
+                else if (!string.IsNullOrWhiteSpace(_configuration["AppSettings:EmpSl"]) &&
+                    int.TryParse(_configuration["AppSettings:EmpSl"], out int configUserId))
+                {
+                    userId = configUserId;
+                }
+                else
+                {
+                    return Redirect(_configuration["AppSettings:StartupUrl"] ?? "/");
+                }
+                //userId = 124;
+                int? plantslno = 1;
+                using (MasterRepository mr = new MasterRepository(_masterCrudClass, masterlogger))
+                {
+                    Class_employees clsemp = mr.EmployeeDetails(userId);
+                    if (clsemp != null)
+                    {
+                        plantslno = clsemp.plant_slno;
+
+                        HttpContext.Session.SetString("User", JsonConvert.SerializeObject(clsemp));
+                        HttpContext.Session.SetString("_Name", clsemp.empl_name);
+                        HttpContext.Session.SetString("UserSlno", clsemp.empl_slno.ToString());
+                        HttpContext.Session.SetString("plantslno", clsemp.plant_slno.ToString());
+
+                        await _userSessionService.SaveSessionAsync(
+                            HttpContext.Session.Id,
+                            clsemp.empl_slno.ToString(),
+                            JsonConvert.SerializeObject(clsemp));
+
+                        await SetupUserAccessRightsAsync(clsemp.empl_slno);
+
+                        // Set cookie for future cross-module navigation
+                        Response.Cookies.Append("empl_slno", clsemp.empl_slno.ToString(), new CookieOptions
+                        {
+                            HttpOnly = true,
+                            Secure = true,
+                            SameSite = SameSiteMode.Lax,
+                            Expires = DateTimeOffset.Now.AddDays(1)
+                        });
+                        return RedirectToAction("Index", "Dashboard");
+                    }
+                    return Redirect(_configuration["AppSettings:StartupUrl"] ?? "/");
+                }
+            }
+            catch (Exception ex)
+            {
+                ElmahCore.ElmahExtensions.RaiseError(ex);
+                return View();
+            }
+        }
+
+        private async Task SetupUserAccessRightsAsync(int userId)
+        {
+            try
+            {
+                using (MasterRepository mr = new MasterRepository(_masterCrudClass, masterlogger))
+                {
+                    var userAccess = mr.UserAccessList(userId).ToList();
+
+                    if (userAccess != null && userAccess.Count > 0)
+                    {
+                        HttpContext.Session.SetString("UserAccessRights",
+                            JsonConvert.SerializeObject(userAccess));
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Error setting up user access rights for user {UserId}", userId);
             }
         }
 
@@ -81,15 +145,14 @@ namespace ams.Controllers
             return View();
         }
 
-        public IActionResult ShowUi()
-        {
-            return View();
-        }
-
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()
         {
             return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+        }
+        public IActionResult ShowUi()
+        {
+            return View();
         }
     }
 }

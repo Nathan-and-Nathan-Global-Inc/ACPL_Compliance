@@ -1,4 +1,4 @@
-namespace ams.Models
+namespace compliance.models
 {
     public class ErrorViewModel
     {
